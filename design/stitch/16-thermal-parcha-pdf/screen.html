@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><title>LedgerAI — Receipt Print & PDF</title><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-container": "#2e3a87", "on-secondary-fixed-variant": "#643f00", "surface-container": "#eceef2", "surface": "#f8f9fd", "on-tertiary": "#ffffff", "on-secondary-container": "#714800", "tertiary-container": "#7d1e16", "secondary-fixed-dim": "#ffb956", "primary-fixed-dim": "#bbc3ff", "on-tertiary-container": "#ff8e7f", "error-container": "#ffdad6", "on-tertiary-fixed": "#410001", "surface-container-highest": "#e1e2e6", "on-surface": "#191c1f", "surface-bright": "#f8f9fd", "secondary-fixed": "#ffddb5", "surface-tint": "#4c58a6", "secondary": "#835400", "primary-fixed": "#dfe0ff", "on-primary-container": "#9ca8fd", "tertiary-fixed-dim": "#ffb4a9", "outline-variant": "#c6c5d3", "outline": "#767682", "secondary-container": "#feb64e", "on-secondary-fixed": "#2a1800", "tertiary": "#5d0503", "inverse-surface": "#2e3134", "inverse-on-surface": "#eff1f5", "surface-variant": "#e1e2e6", "on-secondary": "#ffffff", "error": "#ba1a1a", "on-primary-fixed-variant": "#343f8d", "on-error-container": "#93000a", "inverse-primary": "#bbc3ff", "on-background": "#191c1f", "surface-container-lowest": "#ffffff", "on-surface-variant": "#454651", "surface-dim": "#d8dade", "on-error": "#ffffff", "on-tertiary-fixed-variant": "#84241a", "on-primary": "#ffffff", "surface-container-high": "#e7e8ec", "on-primary-fixed": "#000e5f", "background": "#f8f9fd", "tertiary-fixed": "#ffdad5", "primary": "#152270", "surface-container-low": "#f2f3f7" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-md": "1rem", "margin": "1.5rem", "space-lg": "1.25rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", "gutter": "1rem" }, fontFamily: { "headline-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "bilingual-primary": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "caption": ["Plus Jakarta Sans"], "display-currency-mobile": ["Plus Jakarta Sans"], "bilingual-sub": ["Plus Jakarta Sans"], "display-currency": ["Plus Jakarta Sans"] }, fontSize: { "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "700" }], "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }], "label-md": ["14px", { lineHeight: "20px", fontWeight: "600" }], "bilingual-primary": ["16px", { lineHeight: "22px", fontWeight: "600" }], "body-lg": ["18px", { lineHeight: "26px", fontWeight: "500" }], "headline-md": ["20px", { lineHeight: "28px", fontWeight: "600" }], "caption": ["12px", { lineHeight: "16px", fontWeight: "500" }], "display-currency-mobile": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "700" }], "bilingual-sub": ["12px", { lineHeight: "16px", fontWeight: "400" }], "display-currency": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }] } } } };</script><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased pt-safe pb-safe min-h-screen flex flex-col"><main class="flex-1 flex flex-col relative w-full px-margin bg-surface"><div class="flex flex-col w-full pb-6 space-y-4">
+<!-- Top Navigation & Status Bar -->
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center space-x-3">
+<button aria-label="Go Back" class="w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-primary active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface leading-tight">Receipt Print Preview</h1>
+<p class="font-bilingual-sub text-bilingual-sub text-on-surface-variant">Thermal Receipt &amp; PDF</p>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<!-- Printer Status Chip -->
+<div class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-primary-fixed text-on-primary-fixed text-caption font-caption">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="truncate max-w-[110px]">TVS RP-3200</span>
+</div>
+<button aria-label="Printer Settings" class="w-10 h-10 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant active:bg-surface-container-highest" type="button">
+<span class="material-symbols-outlined text-[20px]">tune</span>
+</button>
+</div>
+</div>
+<!-- Quick Print Settings Bar (Paper Size, Copies, Cut) -->
+<div class="bg-surface-container-lowest p-3.5 rounded-xl shadow-sm space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface">Paper Width</span>
+<!-- Roll Width Toggle -->
+<div class="flex p-0.5 bg-surface-container-low rounded-full" id="paper-toggle-group">
+<button class="px-3.5 py-1.5 rounded-full font-label-md text-caption bg-primary-container text-on-primary shadow-sm transition-all" id="btn-58mm" onclick="setPaperWidth('58mm')" type="button">
+          58mm (2")
+        </button>
+<button class="px-3.5 py-1.5 rounded-full font-label-md text-caption text-on-surface-variant hover:text-on-surface transition-all" id="btn-80mm" onclick="setPaperWidth('80mm')" type="button">
+          80mm (3")
+        </button>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<div class="flex items-center space-x-2">
+<span class="font-label-md text-label-md text-on-surface">Copies:</span>
+<div class="flex items-center bg-surface-container-low rounded-full px-2 py-0.5 space-x-2">
+<button class="w-6 h-6 flex items-center justify-center text-primary active:scale-95 font-headline-md" onclick="adjustCopy(-1)" type="button">-</button>
+<span class="font-label-md text-label-md text-on-surface min-w-[3ch] text-center" id="copy-count">1 copy</span>
+<button class="w-6 h-6 flex items-center justify-center text-primary active:scale-95 font-headline-md" onclick="adjustCopy(1)" type="button">+</button>
+</div>
+</div>
+<!-- Auto Cut Toggle -->
+<label class="flex items-center space-x-2 cursor-pointer select-none">
+<span class="font-caption text-caption text-on-surface-variant">Auto-Cut</span>
+<input checked="" class="sr-only peer" id="autocut-toggle" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface-container-lowest after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-container relative"></div>
+</label>
+</div>
+</div>
+<!-- Thermal Paper Container with Perforated Serrated Edges -->
+<div class="w-full flex justify-center py-1">
+<div class="w-full max-w-[340px] bg-surface-container-lowest text-on-surface shadow-md relative transition-all duration-300" id="receipt-paper">
+<!-- Top Serrated Cutout Effect (SVG Teeth) -->
+<div class="w-full overflow-hidden leading-none text-surface-container-low" style="margin-top: -8px;">
+<svg class="w-full h-2 fill-current" preserveaspectratio="none" viewbox="0 0 100 10">
+<polygon points="0,0 2.5,10 5,0 7.5,10 10,0 12.5,10 15,0 17.5,10 20,0 22.5,10 25,0 27.5,10 30,0 32.5,10 35,0 37.5,10 40,0 42.5,10 45,0 47.5,10 50,0 52.5,10 55,0 57.5,10 60,0 62.5,10 65,0 67.5,10 70,0 72.5,10 75,0 77.5,10 80,0 82.5,10 85,0 87.5,10 90,0 92.5,10 95,0 97.5,10 100,0"></polygon>
+</svg>
+</div>
+<!-- Receipt Content -->
+<div class="px-5 py-4 font-mono text-[13px] leading-[18px] text-[#111418] tracking-tight">
+<!-- Shop Header -->
+<div class="text-center space-y-0.5 pb-2">
+<p class="font-bold text-[16px] tracking-normal uppercase">SURESH KIRANA &amp; WHOLESALE</p>
+<p class="text-[12px] text-on-surface-variant">Mandi Road, Shop #14, Raipur (C.G.)</p>
+<p class="text-[11px] text-on-surface-variant font-medium">GSTIN: 24AAACS1234F1Z</p>
+<p class="text-[11px] text-on-surface-variant">Ph: +91 98765 43210</p>
+</div>
+<!-- Classic Dot-Matrix Thermal Double Rule -->
+<div class="text-center select-none overflow-hidden my-1 text-outline font-bold tracking-widest text-[11px]">
+          ====================================
+        </div>
+<!-- Receipt Metadata -->
+<div class="space-y-0.5 py-1 text-[12px]">
+<div class="flex justify-between font-bold">
+<span>RECEIPT:</span>
+<span>#REC-8921</span>
+</div>
+<div class="flex justify-between text-on-surface-variant">
+<span>DATE: 12-OCT-2023</span>
+<span>TIME: 12:30 PM</span>
+</div>
+<div class="flex justify-between text-on-surface-variant">
+<span>STAFF: Raju (Counter-1)</span>
+<span class="font-bold text-on-surface">CASH</span>
+</div>
+</div>
+<!-- Dashed Divider -->
+<div class="text-center select-none overflow-hidden my-1 text-outline tracking-wider text-[11px]">
+          ------------------------------------
+        </div>
+<!-- Customer Identity -->
+<div class="py-1">
+<p class="font-bold text-[13px]">CUSTOMER: RAMESH NAIDU <span class="font-normal text-[11px] text-on-surface-variant">(RN-082)</span></p>
+<p class="text-[11px] text-on-surface-variant">Address: Market Road, Lane 3</p>
+</div>
+<!-- Divider -->
+<div class="text-center select-none overflow-hidden my-1 text-outline tracking-wider text-[11px]">
+          ------------------------------------
+        </div>
+<!-- Primary Amount Collected Callout -->
+<div class="text-center py-2 bg-surface-container-low rounded my-2">
+<p class="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider">AMOUNT RECEIVED (CASH)</p>
+<p class="text-[26px] leading-8 font-extrabold tracking-tight text-primary mt-0.5">₹ 5,000.00</p>
+<p class="text-[10px] text-on-surface-variant italic">Five Thousand Rupees Only</p>
+</div>
+<!-- Dashed Divider -->
+<div class="text-center select-none overflow-hidden my-1 text-outline tracking-wider text-[11px]">
+          ------------------------------------
+        </div>
+<!-- Ledger Calculation Details (Hisaab-Kitaab) -->
+<div class="space-y-1 py-1 text-[12px]">
+<div class="flex justify-between">
+<span class="text-on-surface-variant">Previous Due:</span>
+<span class="font-medium">₹ 17,300.00</span>
+</div>
+<div class="flex justify-between text-primary font-bold">
+<span>Received:</span>
+<span>- ₹  5,000.00</span>
+</div>
+<div class="text-center select-none overflow-hidden my-1 text-outline font-bold tracking-widest text-[11px]">
+            ====================================
+          </div>
+<div class="flex justify-between items-baseline py-1 text-[13px] font-extrabold bg-surface-container-highest px-2 rounded">
+<span>NEW BALANCE DUE:</span>
+<span class="text-[15px]">₹ 12,300.00</span>
+</div>
+<div class="text-center select-none overflow-hidden my-1 text-outline font-bold tracking-widest text-[11px]">
+            ====================================
+          </div>
+<div class="flex items-center space-x-1 py-1 text-[11px] text-secondary font-medium">
+<span class="material-symbols-outlined text-[14px]">format_image_left</span>
+<span>STATUS: Credit Limit Safe (Under ₹ 15,000)</span>
+</div>
+</div>
+<!-- Digital Verification & Thermal Barcode / QR -->
+<div class="pt-3 pb-1 flex flex-col items-center justify-center text-center space-y-2">
+<!-- Thermal Printable SVG Barcode -->
+<div class="flex flex-col items-center">
+<svg class="w-48 h-10" viewbox="0 0 160 40">
+<!-- Dot-matrix bar pattern -->
+<rect fill="#000000" height="34" width="3" x="0" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="5" y="0"></rect>
+<rect fill="#000000" height="34" width="6" x="9" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="18" y="0"></rect>
+<rect fill="#000000" height="34" width="4" x="23" y="0"></rect>
+<rect fill="#000000" height="34" width="8" x="30" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="41" y="0"></rect>
+<rect fill="#000000" height="34" width="4" x="46" y="0"></rect>
+<rect fill="#000000" height="34" width="7" x="53" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="63" y="0"></rect>
+<rect fill="#000000" height="34" width="5" x="68" y="0"></rect>
+<rect fill="#000000" height="34" width="3" x="76" y="0"></rect>
+<rect fill="#000000" height="34" width="8" x="82" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="93" y="0"></rect>
+<rect fill="#000000" height="34" width="5" x="98" y="0"></rect>
+<rect fill="#000000" height="34" width="3" x="106" y="0"></rect>
+<rect fill="#000000" height="34" width="6" x="112" y="0"></rect>
+<rect fill="#000000" height="34" width="4" x="121" y="0"></rect>
+<rect fill="#000000" height="34" width="2" x="128" y="0"></rect>
+<rect fill="#000000" height="34" width="7" x="133" y="0"></rect>
+<rect fill="#000000" height="34" width="3" x="143" y="0"></rect>
+<rect fill="#000000" height="34" width="5" x="149" y="0"></rect>
+<rect fill="#000000" height="34" width="3" x="157" y="0"></rect>
+</svg>
+<span class="text-[10px] tracking-widest text-on-surface-variant font-mono">LA-2023-8921-X</span>
+</div>
+<div class="space-y-0.5">
+<p class="text-[11px] font-bold">Thank you for your business!</p>
+<p class="text-[9px] text-on-surface-variant">Computer-generated receipt • No signature required</p>
+<p class="text-[9px] text-on-surface-variant">LedgerAI Merchant Edition</p>
+</div>
+</div>
+</div>
+<!-- Bottom Serrated Tear Effect -->
+<div class="w-full overflow-hidden leading-none text-surface-container-low" style="margin-bottom: -8px;">
+<svg class="w-full h-2 fill-current rotate-180" preserveaspectratio="none" viewbox="0 0 100 10">
+<polygon points="0,0 2.5,10 5,0 7.5,10 10,0 12.5,10 15,0 17.5,10 20,0 22.5,10 25,0 27.5,10 30,0 32.5,10 35,0 37.5,10 40,0 42.5,10 45,0 47.5,10 50,0 52.5,10 55,0 57.5,10 60,0 62.5,10 65,0 67.5,10 70,0 72.5,10 75,0 77.5,10 80,0 82.5,10 85,0 87.5,10 90,0 92.5,10 95,0 97.5,10 100,0"></polygon>
+</svg>
+</div>
+</div>
+</div>
+<!-- Audio/Haptic Feedback Notification Pill (Hidden by default, triggered on print) -->
+<div class="hidden fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-primary text-on-primary px-4 py-2.5 rounded-full shadow-lg items-center space-x-2" id="print-alert">
+<span class="material-symbols-outlined text-[18px] animate-spin">sync</span>
+<span class="font-label-md text-label-md">Sending receipt to thermal printer...</span>
+</div>
+<!-- Bottom Sticky Operational Action Sheet -->
+<div class="mt-auto pt-2 space-y-3">
+<!-- Primary Big Action Button -->
+<button class="w-full h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center space-x-3 shadow-md active:bg-primary transition-all" onclick="triggerThermalPrint()" type="button">
+<span class="material-symbols-outlined text-[24px]">print</span>
+<span class="font-bilingual-primary text-bilingual-primary">Print Receipt</span>
+</button>
+<!-- Secondary Share & PDF Actions -->
+<div class="grid grid-cols-2 gap-3">
+<button class="w-full h-12 rounded-full bg-surface-container-low text-primary flex items-center justify-center space-x-2 active:bg-surface-container-highest transition-colors" onclick="sharePdf()" type="button">
+<span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
+<span class="font-label-md text-label-md">PDF Export</span>
+</button>
+<button class="w-full h-12 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center space-x-2 active:bg-secondary-fixed-dim transition-colors" onclick="shareWhatsApp()" type="button">
+<span class="material-symbols-outlined text-[20px]">chat</span>
+<span class="font-label-md text-label-md">WhatsApp</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  let currentCopies = 1;
+
+  function adjustCopy(delta) {
+    currentCopies = Math.max(1, Math.min(5, currentCopies + delta));
+    const label = document.getElementById('copy-count');
+    if (label) {
+      label.innerText = currentCopies + (currentCopies === 1 ? ' copy' : ' copies');
+    }
+  }
+
+  function setPaperWidth(size) {
+    const paper = document.getElementById('receipt-paper');
+    const btn58 = document.getElementById('btn-58mm');
+    const btn80 = document.getElementById('btn-80mm');
+    
+    if (size === '80mm') {
+      paper.style.maxWidth = '100%';
+      btn80.classList.add('bg-primary-container', 'text-on-primary', 'shadow-sm');
+      btn80.classList.remove('text-on-surface-variant');
+      btn58.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-sm');
+      btn58.classList.add('text-on-surface-variant');
+    } else {
+      paper.style.maxWidth = '340px';
+      btn58.classList.add('bg-primary-container', 'text-on-primary', 'shadow-sm');
+      btn58.classList.remove('text-on-surface-variant');
+      btn80.classList.remove('bg-primary-container', 'text-on-primary', 'shadow-sm');
+      btn80.classList.add('text-on-surface-variant');
+    }
+  }
+
+  function triggerThermalPrint() {
+    const alertBox = document.getElementById('print-alert');
+    if (alertBox) {
+      alertBox.classList.remove('hidden');
+      alertBox.classList.add('flex');
+      setTimeout(() => {
+        alertBox.classList.add('hidden');
+        alertBox.classList.remove('flex');
+      }, 2500);
+    }
+  }
+
+  function sharePdf() {
+    if (navigator.share) {
+      navigator.share({
+        title: 'LedgerAI Receipt #REC-8921',
+        text: 'Payment receipt for Ramesh Naidu ₹5,000'
+      }).catch(() => {});
+    }
+  }
+
+  function shareWhatsApp() {
+    const msg = encodeURIComponent("Sri Lakshmi Traders: Hello Ramesh, your payment receipt of ₹5,000 (#REC-8921) is recorded. New credit due: ₹12,300.");
+    window.open("https://wa.me/?text=" + msg, "_blank");
+  }
+</script></main></body></html>

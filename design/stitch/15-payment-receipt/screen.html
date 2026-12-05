@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><title>LedgerAI — Payment Receipt</title><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-container": "#2e3a87", "on-secondary-fixed-variant": "#643f00", "surface-container": "#eceef2", "surface": "#f8f9fd", "on-tertiary": "#ffffff", "on-secondary-container": "#714800", "tertiary-container": "#7d1e16", "secondary-fixed-dim": "#ffb956", "primary-fixed-dim": "#bbc3ff", "on-tertiary-container": "#ff8e7f", "error-container": "#ffdad6", "on-tertiary-fixed": "#410001", "surface-container-highest": "#e1e2e6", "on-surface": "#191c1f", "surface-bright": "#f8f9fd", "secondary-fixed": "#ffddb5", "surface-tint": "#4c58a6", "secondary": "#835400", "primary-fixed": "#dfe0ff", "on-primary-container": "#9ca8fd", "tertiary-fixed-dim": "#ffb4a9", "outline-variant": "#c6c5d3", "outline": "#767682", "secondary-container": "#feb64e", "on-secondary-fixed": "#2a1800", "tertiary": "#5d0503", "inverse-surface": "#2e3134", "inverse-on-surface": "#eff1f5", "surface-variant": "#e1e2e6", "on-secondary": "#ffffff", "error": "#ba1a1a", "on-primary-fixed-variant": "#343f8d", "on-error-container": "#93000a", "inverse-primary": "#bbc3ff", "on-background": "#191c1f", "surface-container-lowest": "#ffffff", "on-surface-variant": "#454651", "surface-dim": "#d8dade", "on-error": "#ffffff", "on-tertiary-fixed-variant": "#84241a", "on-primary": "#ffffff", "surface-container-high": "#e7e8ec", "on-primary-fixed": "#000e5f", "background": "#f8f9fd", "tertiary-fixed": "#ffdad5", "primary": "#152270", "surface-container-low": "#f2f3f7" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-md": "1rem", "margin": "1.5rem", "space-lg": "1.25rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", "gutter": "1rem" }, fontFamily: { "headline-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "bilingual-primary": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "caption": ["Plus Jakarta Sans"], "display-currency-mobile": ["Plus Jakarta Sans"], "bilingual-sub": ["Plus Jakarta Sans"], "display-currency": ["Plus Jakarta Sans"] }, fontSize: { "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "700" }], "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }], "label-md": ["14px", { lineHeight: "20px", fontWeight: "600" }], "bilingual-primary": ["16px", { lineHeight: "22px", fontWeight: "600" }], "body-lg": ["18px", { lineHeight: "26px", fontWeight: "500" }], "headline-md": ["20px", { lineHeight: "28px", fontWeight: "600" }], "caption": ["12px", { lineHeight: "16px", fontWeight: "500" }], "display-currency-mobile": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "700" }], "bilingual-sub": ["12px", { lineHeight: "16px", fontWeight: "400" }], "display-currency": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }] } } } };</script><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased pt-safe pb-safe min-h-screen flex flex-col"><main class="flex-1 flex flex-col relative w-full px-margin bg-surface"><div class="flex flex-col w-full pb-8">
+<!-- Top App Bar / Navigation -->
+<header class="flex items-center justify-between py-space-sm mb-space-md">
+<div class="flex items-center space-x-3">
+<button aria-label="Go Back" class="w-11 h-11 rounded-full bg-surface-container flex items-center justify-center text-primary active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface leading-tight">Payment Receipt</h1>
+<p class="font-caption text-caption text-on-surface-variant flex items-center gap-1">
+<span>#REC-8921</span>
+<span class="inline-block w-1 h-1 rounded-full bg-outline"></span>
+<span>Sri Lakshmi Traders</span>
+</p>
+</div>
+</div>
+<div class="flex items-center space-x-2">
+<button aria-label="Share Receipt" class="w-11 h-11 rounded-full bg-surface-container flex items-center justify-center text-primary active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+<button aria-label="Print Slip" class="w-11 h-11 rounded-full bg-surface-container flex items-center justify-center text-primary active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">print</span>
+</button>
+</div>
+</header>
+<!-- Reassuring Success Confirmation Banner -->
+<section class="mb-space-lg">
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-start gap-space-md">
+<div class="w-12 h-12 rounded-full bg-primary flex items-center justify-center flex-shrink-0 text-on-primary">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md text-primary font-bold">₹5,000 Payment Recorded</span>
+</div>
+<p class="font-caption text-caption text-on-surface-variant mt-0.5">
+          Today, 12:30 PM • Cash Payment
+        </p>
+<div class="mt-2.5 inline-flex items-center gap-1.5 bg-primary-fixed text-on-primary-fixed px-2.5 py-1 rounded-full">
+<span class="material-symbols-outlined text-[15px]">send</span>
+<span class="font-caption text-caption font-medium">Receipt sent on WhatsApp (+91 98450 82190)</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Physical Voucher / Digital Rasid Paper Ticket -->
+<article class="relative bg-surface-container-lowest rounded-xl shadow-md overflow-hidden mb-space-lg">
+<!-- Merchant Stamp & Letterhead -->
+<div class="bg-surface-container-low px-space-md pt-5 pb-4 text-center relative">
+<div class="inline-flex items-center justify-center gap-1 text-primary mb-1">
+<span class="material-symbols-outlined text-[18px]">store</span>
+<span class="font-label-md text-label-md tracking-wider uppercase">OFFICIAL PAYMENT RECEIPT</span>
+</div>
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface">Sri Lakshmi Traders</h2>
+<p class="font-caption text-caption text-on-surface-variant">Mandi Road, Shop #14, Grain Market</p>
+<div class="flex items-center justify-center gap-3 mt-1.5 font-bilingual-sub text-bilingual-sub text-outline">
+<span>GST: 24AAACS1234F1Z</span>
+<span>•</span>
+<span>Owner: Suresh</span>
+</div>
+<!-- Verified Watermark Tag -->
+<div class="absolute right-3 top-3 opacity-20 pointer-events-none">
+<span class="material-symbols-outlined text-[44px] text-primary">verified_user</span>
+</div>
+</div>
+<!-- Parcha Details Body -->
+<div class="p-space-md space-y-4">
+<!-- Customer Meta Row -->
+<div class="flex items-center justify-between pb-3 bg-surface-container-lowest">
+<div>
+<span class="font-bilingual-sub text-bilingual-sub text-on-surface-variant block">Customer:</span>
+<span class="font-bilingual-primary text-bilingual-primary text-on-surface font-semibold">Ramesh Naidu</span>
+<span class="font-caption text-caption text-secondary block font-medium">Market Road, Lane 3</span>
+</div>
+<div class="text-right">
+<span class="font-bilingual-sub text-bilingual-sub text-on-surface-variant block">Counter / Staff:</span>
+<span class="font-label-md text-label-md text-on-surface">Counter 1 (Raju)</span>
+<span class="font-caption text-caption text-outline block">Method: Cash</span>
+</div>
+</div>
+<!-- Primary Payment Box -->
+<div class="bg-surface-container p-4 rounded-xl text-center">
+<span class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider block">Amount Received</span>
+<div class="font-display-currency-mobile text-display-currency-mobile text-primary my-0.5">
+          ₹5,000
+        </div>
+<p class="font-caption text-caption text-on-surface-variant font-medium">
+          In words: Five Thousand Rupees Only
+        </p>
+</div>
+<!-- Ticket Perforation Notches and Dotted Rule -->
+<div class="relative py-2 flex items-center">
+<!-- Left cutout notch -->
+<div class="absolute -left-6 w-6 h-6 rounded-full bg-surface"></div>
+<!-- Dotted cut line -->
+<div class="w-full flex justify-between items-center overflow-hidden px-1">
+<div class="w-full border-t border-dashed border-outline-variant"></div>
+</div>
+<!-- Right cutout notch -->
+<div class="absolute -right-6 w-6 h-6 rounded-full bg-surface"></div>
+</div>
+<!-- Hisaab Safai / Balance Audit Breakdown -->
+<div class="space-y-2.5 pt-1">
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface-variant">Previous Balance:</span>
+<span class="font-body-md text-body-md text-on-surface font-medium">₹17,300</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[18px]">remove_circle_outline</span>
+<span class="font-body-md text-body-md font-medium">Payment Received:</span>
+</div>
+<span class="font-body-md text-body-md text-primary font-bold">-₹5,000</span>
+</div>
+<div class="bg-surface-container-high h-[1px] w-full my-1"></div>
+<div class="flex items-center justify-between pt-1">
+<div>
+<span class="font-bilingual-primary text-bilingual-primary text-on-surface font-bold block">New Credit Due:</span>
+<span class="font-caption text-caption text-on-surface-variant">Within credit limit</span>
+</div>
+<div class="text-right">
+<span class="font-headline-lg text-headline-lg text-secondary font-bold">₹12,300</span>
+</div>
+</div>
+</div>
+<!-- Credit Limit Status / Safety Alert Badge -->
+<div class="bg-secondary-fixed/50 rounded-lg p-3 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-secondary text-[20px] flex-shrink-0 mt-0.5" style="font-variation-settings: 'FILL' 1;">shield</span>
+<div>
+<p class="font-label-md text-label-md text-on-secondary-fixed font-bold leading-snug">
+            Credit Limit Safe
+          </p>
+<p class="font-caption text-caption text-on-secondary-fixed-variant mt-0.5">
+            Ramesh Naidu’s balance is now within the ₹15,000 credit limit. Credit sales can resume.
+          </p>
+</div>
+</div>
+<!-- Verification Seal and Digital QR Strip -->
+<div class="pt-2 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<!-- Digital Micro QR Code Representation -->
+<div class="w-14 h-14 bg-surface-container rounded-lg p-1.5 flex flex-col justify-between">
+<div class="flex justify-between">
+<div class="w-2.5 h-2.5 bg-primary rounded-sm"></div>
+<div class="w-2.5 h-2.5 bg-primary rounded-sm"></div>
+</div>
+<div class="flex justify-center items-center">
+<div class="w-3 h-3 bg-secondary rounded-sm"></div>
+</div>
+<div class="flex justify-between">
+<div class="w-2.5 h-2.5 bg-primary rounded-sm"></div>
+<div class="w-1.5 h-1.5 bg-outline rounded-sm"></div>
+</div>
+</div>
+<div>
+<span class="font-caption text-caption text-on-surface font-semibold block">LedgerAI Digital Stamp</span>
+<span class="font-bilingual-sub text-bilingual-sub text-outline block">Scan to verify • Tamper-evident</span>
+<span class="font-caption text-caption text-primary font-medium">UID: LA-2023-8921-X</span>
+</div>
+</div>
+<div class="text-right">
+<div class="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center ml-auto">
+<span class="material-symbols-outlined text-primary text-[24px]">verified</span>
+</div>
+<span class="font-caption text-caption text-on-surface-variant text-[11px] block mt-1">Authorized Digital Receipt</span>
+</div>
+</div>
+</div>
+</article>
+<!-- Audio Voice Reassurance Interaction -->
+<section class="mb-space-lg">
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex items-center justify-between cursor-pointer active:bg-surface-container transition-all" id="audioPlayerCard">
+<div class="flex items-center space-x-3.5 min-w-0">
+<button aria-label="Play Receipt Audio" class="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 shadow-sm active:scale-95 transition-transform" id="playAudioBtn" type="button">
+<span class="material-symbols-outlined text-[24px]" id="speakerIcon">volume_up</span>
+</button>
+<div class="min-w-0">
+<span class="font-bilingual-primary text-bilingual-primary text-on-surface block truncate font-semibold">Play Audio Receipt</span>
+<span class="font-caption text-caption text-on-surface-variant block truncate" id="audioStatusText">
+            "Received ₹5,000 cash from Ramesh Naidu. Remaining credit due is ₹12,300."
+          </span>
+</div>
+</div>
+<div class="flex-shrink-0 ml-2">
+<span class="font-caption text-caption bg-surface-container px-2 py-1 rounded-full text-primary font-medium">0:06</span>
+</div>
+</div>
+</section>
+<!-- Primary Sticky Bottom Thumb Action Zone -->
+<footer class="mt-auto space-y-3">
+<!-- WhatsApp Resend Primary Action -->
+<button class="w-full h-14 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center gap-2.5 shadow-md active:opacity-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[22px]">send</span>
+<span>Resend Receipt on WhatsApp</span>
+</button>
+<!-- Secondary Action Grid (Print & Return to Ledger) -->
+<div class="grid grid-cols-2 gap-3">
+<button class="h-[52px] rounded-full bg-surface-container text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">receipt_long</span>
+<span>Thermal Print</span>
+</button>
+<button class="h-[52px] rounded-full bg-surface-container text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 active:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">book</span>
+<span>View Customer Ledger</span>
+</button>
+</div>
+</footer>
+</div>
+<script>
+  (function () {
+    const playBtn = document.getElementById('playAudioBtn');
+    const playerCard = document.getElementById('audioPlayerCard');
+    const speakerIcon = document.getElementById('speakerIcon');
+    const audioStatusText = document.getElementById('audioStatusText');
+    let isPlaying = false;
+    let timer = null;
+
+    function toggleAudio() {
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        speakerIcon.textContent = 'pause';
+        audioStatusText.textContent = 'Playing: "Received ₹5,000 from Ramesh Naidu..."';
+        speakerIcon.classList.add('animate-pulse');
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          isPlaying = false;
+          speakerIcon.textContent = 'volume_up';
+          speakerIcon.classList.remove('animate-pulse');
+          audioStatusText.textContent = '"Received ₹5,000 cash from Ramesh Naidu. Remaining credit due is ₹12,300."';
+        }, 6000);
+      } else {
+        clearTimeout(timer);
+        speakerIcon.textContent = 'volume_up';
+        speakerIcon.classList.remove('animate-pulse');
+        audioStatusText.textContent = '"Received ₹5,000 cash from Ramesh Naidu. Remaining credit due is ₹12,300."';
+      }
+    }
+
+    if (playBtn) playBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleAudio(); });
+    if (playerCard) playerCard.addEventListener('click', toggleAudio);
+  })();
+</script></main></body></html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-container": "#2e3a87", "on-secondary-fixed-variant": "#643f00", "surface-container": "#eceef2", "surface": "#f8f9fd", "on-tertiary": "#ffffff", "on-secondary-container": "#714800", "tertiary-container": "#7d1e16", "secondary-fixed-dim": "#ffb956", "primary-fixed-dim": "#bbc3ff", "on-tertiary-container": "#ff8e7f", "error-container": "#ffdad6", "on-tertiary-fixed": "#410001", "surface-container-highest": "#e1e2e6", "on-surface": "#191c1f", "surface-bright": "#f8f9fd", "secondary-fixed": "#ffddb5", "surface-tint": "#4c58a6", "secondary": "#835400", "primary-fixed": "#dfe0ff", "on-primary-container": "#9ca8fd", "tertiary-fixed-dim": "#ffb4a9", "outline-variant": "#c6c5d3", "outline": "#767682", "secondary-container": "#feb64e", "on-secondary-fixed": "#2a1800", "tertiary": "#5d0503", "inverse-surface": "#2e3134", "inverse-on-surface": "#eff1f5", "surface-variant": "#e1e2e6", "on-secondary": "#ffffff", "error": "#ba1a1a", "on-primary-fixed-variant": "#343f8d", "on-error-container": "#93000a", "inverse-primary": "#bbc3ff", "on-background": "#191c1f", "surface-container-lowest": "#ffffff", "on-surface-variant": "#454651", "surface-dim": "#d8dade", "on-error": "#ffffff", "on-tertiary-fixed-variant": "#84241a", "on-primary": "#ffffff", "surface-container-high": "#e7e8ec", "on-primary-fixed": "#000e5f", "background": "#f8f9fd", "tertiary-fixed": "#ffdad5", "primary": "#152270", "surface-container-low": "#f2f3f7" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-md": "1rem", "margin": "1.5rem", "space-lg": "1.25rem", "space-sm": "0.5rem", "space-xs": "0.25rem", "space-xl": "2rem", "gutter": "1rem" }, fontFamily: { "headline-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "bilingual-primary": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "caption": ["Plus Jakarta Sans"], "display-currency-mobile": ["Plus Jakarta Sans"], "bilingual-sub": ["Plus Jakarta Sans"], "display-currency": ["Plus Jakarta Sans"] }, fontSize: { "headline-lg": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "700" }], "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }], "label-md": ["14px", { lineHeight: "20px", fontWeight: "600" }], "bilingual-primary": ["16px", { lineHeight: "22px", fontWeight: "600" }], "body-lg": ["18px", { lineHeight: "26px", fontWeight: "500" }], "headline-md": ["20px", { lineHeight: "28px", fontWeight: "600" }], "caption": ["12px", { lineHeight: "16px", fontWeight: "500" }], "display-currency-mobile": ["28px", { lineHeight: "36px", letterSpacing: "-0.02em", fontWeight: "700" }], "bilingual-sub": ["12px", { lineHeight: "16px", fontWeight: "400" }], "display-currency": ["32px", { lineHeight: "40px", letterSpacing: "-0.02em", fontWeight: "700" }] } } } };</script><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}.material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;}</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased flex flex-col min-h-screen"><header class="fixed top-0 w-full z-50 bg-surface/85 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><img alt="BolBahi Emblem" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrCCfIWzL2yo-WvUzNP7VfO6wSfnPo0OvTjvqQ4QY4MzoBYfegupVP1ZyFDxnnenM9VBkjNoOY2-x4i_6Q6d4zLkClT5U0kKxdKtDKCUUAydpFNRYilWEC77TfMosClJypi498fsmKrzE1AjavSye7qOn_0sG3PxOPpR_bRWCMacvDPDxlOZxpyEG3jEnIHsIu6xyPNYr8AZgwjWTynawjj1EvmqFQ8n-mDc84hLYX_N"/><div class="flex flex-col"><span class="font-headline-md text-headline-md font-bold text-primary leading-tight tracking-tight">BolBahi</span><span class="font-caption text-caption text-on-surface-variant font-medium">Home</span></div></div><div class="flex items-center gap-space-sm"><button aria-label="Shop profile" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-surface-container-high transition-colors"><img alt="Profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCeHnJC2zPg_hwAO6jWpTCCbSWStPxMY2cxr5j7zYib8-ZTT904HsvANGl7YqOyIgY8Z4iWVaIzLAdosMIpPQgPS7Zh5IL8iFF9Zs90eDxdeohHic0MPlAxxoa0FZguKG0LNYSBrHiThlzSXlK7ZBvtWR2b9IsIQZAQLkixY5kjtFCOjI7qcBZ6xC7-06EV0p97lJ1B4FfEoRNov2iWLbq4RzwL3CVhvNK3BnDD9ZU"/></button></div></div></header><main class="flex-1 flex flex-col relative w-full px-margin pt-16 pb-28 bg-surface"><div class="flex flex-col w-full pb-6">
+<!-- Customer Header Bar -->
+<div class="flex items-center justify-between py-space-sm mb-space-md">
+<div class="flex items-center gap-space-sm">
+<button aria-label="Wapas jayein" class="w-11 h-11 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-colors active:scale-95 text-on-surface">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-md text-headline-md font-bold text-on-surface truncate">Ramesh Naidu</span>
+<span class="material-symbols-outlined text-primary text-[18px]" title="Pukka Grahak / Verified">verified</span>
+</div>
+<span class="font-caption text-caption text-on-surface-variant truncate">Khata Panna #RN-082 • Kirana Chowk</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<a aria-label="Ramesh Naidu ko phone lagayein" class="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center hover:bg-primary-fixed transition-colors active:scale-95" href="tel:+919845043210">
+<span class="material-symbols-outlined text-[20px]">call</span>
+</a>
+<button aria-label="WhatsApp hisaab bhejein" class="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center hover:bg-primary-fixed transition-colors active:scale-95">
+<span class="material-symbols-outlined text-[20px]">chat</span>
+</button>
+</div>
+</div>
+<!-- Hero Ledger Balance Card (Tactile Paper Notebook Feel) -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-md mb-space-lg relative overflow-hidden">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5 mb-1">
+<span class="font-label-md text-caption uppercase tracking-wider text-on-surface-variant font-semibold">Kul Baaki Udhaar</span>
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-caption text-caption text-on-surface-variant">Net Balance</span>
+</div>
+<div class="flex items-baseline gap-1">
+<span class="font-headline-lg text-primary font-bold">₹</span>
+<span class="font-display-currency-mobile text-display-currency-mobile text-primary font-extrabold tracking-tight">17,300</span>
+</div>
+</div>
+<!-- Store Customer Pill / Avatar with shop photo context -->
+<div class="flex flex-col items-end">
+<div class="w-12 h-12 rounded-xl bg-surface-container overflow-hidden relative shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Portrait photo of Ramesh Naidu, a warm 45-year-old South Indian shopkeeper wearing a light checked cotton shirt at his dry ration store counter in Kharadi Chowk, warm natural sunlight, documentary realism." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAqReatWXA980w33mh61JcHD2zSLgGpKEzgZltzRS6vAisXGzbdq4GvTCaSVX8uEMbu1c5bY-Q5c44O3tOB9yK_rSAJ2ClLv36O6E6JUoblpXlTsr92Dfauvm6Pl685AoIhLi1qBVs26UvDXjePwVR8KJ3-PVPkdRHo1PhzrVbyuvPSER17oXfihBe54gV4o6NQcTiY7av53tbVxV4UVZhg-1snTSJuzoL4mQJ-aeE"/>
+</div>
+<span class="font-caption text-[11px] text-on-surface-variant mt-1">Kirana Merchant</span>
+</div>
+</div>
+<!-- Limit Alert Warning Banner (Over-limit Flag) -->
+<div class="mt-space-md p-space-sm rounded-lg bg-secondary-fixed text-on-secondary-fixed flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px] flex-shrink-0">warning</span>
+<div class="flex-1 min-w-0">
+<p class="font-caption text-caption font-semibold leading-tight text-on-secondary-fixed">
+          Udhaar limit ₹15,000 paar • <span class="font-bold text-secondary">₹2,300 zyada</span>
+</p>
+<p class="font-caption text-[11px] text-on-secondary-fixed-variant leading-tight mt-0.5">
+          Malik approval needed for credit over ₹15k
+        </p>
+</div>
+<button class="px-2 py-1 bg-surface-container-lowest text-on-surface rounded-full text-[11px] font-semibold tracking-tight shadow-sm hover:bg-surface-container">
+        Sahi Karein
+      </button>
+</div>
+<!-- Quick Statement & Voice Readout Bar -->
+<div class="mt-space-md pt-space-sm flex items-center justify-between gap-2">
+<button class="flex-1 min-h-[44px] px-3 py-2 rounded-full bg-surface-container-low text-primary flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors active:scale-98">
+<span class="material-symbols-outlined text-[18px]">share</span>
+<span class="font-caption text-caption font-semibold">WhatsApp Pauti</span>
+</button>
+<button class="flex-1 min-h-[44px] px-3 py-2 rounded-full bg-surface-container-low text-primary flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors active:scale-98" id="audio-readout-btn">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+<span class="font-caption text-caption font-semibold">Bolkar Sunao</span>
+</button>
+</div>
+</div>
+<!-- Primary Transaction Trigger Buttons (Thumb-accessible) -->
+<div class="grid grid-cols-2 gap-space-sm mb-space-lg">
+<!-- Jama / Cash Received Button -->
+<button class="min-h-[52px] px-space-md rounded-full bg-primary text-on-primary flex items-center justify-center gap-2 shadow-md hover:bg-primary-container active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[20px]">add_circle</span>
+<div class="flex flex-col text-left leading-tight">
+<span class="font-label-md text-label-md font-bold text-on-primary">+ Jama Karein</span>
+<span class="font-caption text-[10px] text-primary-fixed-dim">Got Cash / Payment</span>
+</div>
+</button>
+<!-- Udhaar / Credit Given Button -->
+<button class="min-h-[52px] px-space-md rounded-full bg-surface-container-highest text-tertiary flex items-center justify-center gap-2 shadow-sm hover:bg-surface-container active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[20px] text-tertiary">remove_circle</span>
+<div class="flex flex-col text-left leading-tight">
+<span class="font-label-md text-label-md font-bold text-tertiary">- Udhaar Dein</span>
+<span class="font-caption text-[10px] text-on-surface-variant">Given Goods on Credit</span>
+</div>
+</button>
+</div>
+<!-- Ledger Metrics / Bento Stats Row -->
+<div class="grid grid-cols-3 gap-2 mb-space-lg">
+<div class="bg-surface-container-lowest rounded-xl p-space-sm shadow-sm flex flex-col justify-between">
+<span class="font-caption text-[11px] text-on-surface-variant font-medium">Parchiyan</span>
+<div class="my-1">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">14</span>
+<span class="font-caption text-[11px] text-on-surface-variant">bills</span>
+</div>
+<span class="font-caption text-[10px] text-primary font-semibold">Iss Mahine</span>
+</div>
+<div class="bg-surface-container-lowest rounded-xl p-space-sm shadow-sm flex flex-col justify-between">
+<span class="font-caption text-[11px] text-on-surface-variant font-medium">Pichla Jama</span>
+<div class="my-1">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">₹5k</span>
+</div>
+<span class="font-caption text-[10px] text-on-surface-variant truncate">4 din pehle</span>
+</div>
+<div class="bg-surface-container-lowest rounded-xl p-space-sm shadow-sm flex flex-col justify-between">
+<span class="font-caption text-[11px] text-on-surface-variant font-medium">Purana Baaki</span>
+<div class="my-1">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">₹12.8k</span>
+</div>
+<span class="font-caption text-[10px] text-secondary font-semibold truncate">Before B-4089</span>
+</div>
+</div>
+<!-- Filter Pills Bar -->
+<div class="flex items-center justify-between mb-space-md">
+<div class="flex items-center gap-1.5 overflow-x-auto py-1">
+<button class="min-h-[36px] px-4 rounded-full bg-primary text-on-primary font-label-md text-caption font-semibold whitespace-nowrap shadow-sm">
+        Sabhi (All 14)
+      </button>
+<button class="min-h-[36px] px-4 rounded-full bg-surface-container-high text-on-surface font-label-md text-caption font-medium whitespace-nowrap hover:bg-surface-container-highest transition-colors">
+        Udhaar / Diya
+      </button>
+<button class="min-h-[36px] px-4 rounded-full bg-surface-container-high text-on-surface font-label-md text-caption font-medium whitespace-nowrap hover:bg-surface-container-highest transition-colors">
+        Jama / Mila
+      </button>
+</div>
+<button aria-label="Filter ledger dates" class="w-9 h-9 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest">
+<span class="material-symbols-outlined text-[18px]">calendar_month</span>
+</button>
+</div>
+<!-- Transaction Timeline / Parchiyon ka hisaab -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between px-1">
+<span class="font-caption text-caption font-bold uppercase tracking-wider text-on-surface-variant">Parchiyon ka Hisaab (Timeline)</span>
+<span class="font-caption text-[11px] text-primary font-semibold">Download PDF</span>
+</div>
+<!-- Entry 1: Today Udhaar with breakdown drawer toggle -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm transition-all hover:shadow-md">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-tertiary-fixed text-tertiary flex items-center justify-center flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">arrow_upward</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-bilingual-primary text-bilingual-primary font-bold text-on-surface">10 bori gehu (Wheat MP)</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-caption text-caption text-on-surface-variant">Today, 10:48 AM</span>
+<span class="text-[10px] text-on-surface-variant">•</span>
+<span class="font-caption text-[11px] font-semibold text-primary">Bill #B-4089</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-headline-md font-bold text-tertiary">+₹4,500</span>
+<span class="font-caption text-[11px] text-on-surface-variant">Bal: ₹17,300</span>
+</div>
+</div>
+<!-- Verification Badge & Voice Note Pill -->
+<div class="mt-space-sm pt-2 flex flex-wrap items-center justify-between gap-1.5">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-primary text-[11px] font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">verified</span> Malik Approved
+          </span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">send</span> WhatsApp Sent
+          </span>
+</div>
+<button class="font-caption text-[12px] font-semibold text-primary flex items-center gap-0.5 hover:underline" onclick="toggleDetails('detail-b4089')">
+<span>Kya kya hua</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</button>
+</div>
+<!-- Expandable itemized details -->
+<div class="hidden mt-space-sm pt-space-sm bg-surface-container-low rounded-lg p-space-sm" id="detail-b4089">
+<div class="flex justify-between items-center text-[12px] text-on-surface py-1">
+<span>Sharbati Wheat (50kg x 10)</span>
+<span class="font-semibold">₹450 / bori = ₹4,500</span>
+</div>
+<div class="flex justify-between items-center text-[11px] text-on-surface-variant pt-1">
+<span>Entered by: Rakesh (Counter Clerk)</span>
+<span class="flex items-center gap-1 text-primary"><span class="material-symbols-outlined text-[12px]">mic</span> Audio recorded</span>
+</div>
+</div>
+</div>
+<!-- Entry 2: Payment Received (Cash Jama) -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-primary-fixed text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">arrow_downward</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-bilingual-primary text-bilingual-primary font-bold text-on-surface">Payment Received (Cash Jama)</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-caption text-caption text-on-surface-variant">12 Oct, 4:15 PM</span>
+<span class="text-[10px] text-on-surface-variant">•</span>
+<span class="font-caption text-[11px] text-on-surface-variant">Ramesh bhai khud aaye</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-headline-md font-bold text-primary">-₹5,000</span>
+<span class="font-caption text-[11px] text-on-surface-variant">Bal: ₹12,800</span>
+</div>
+</div>
+<div class="mt-space-sm pt-2 flex items-center justify-between">
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-medium flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">receipt_long</span> Pauti #PT-901 Generated
+        </span>
+<button class="font-caption text-[11px] text-primary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">print</span> Rasid Print
+        </button>
+</div>
+</div>
+<!-- Entry 3: Udhaar Grocery (5 bori cheeni + 2 tin tel) -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-tertiary-fixed text-tertiary flex items-center justify-center flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">arrow_upward</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-bilingual-primary text-bilingual-primary font-bold text-on-surface">5 bori cheeni + 2 tin Fortune tel</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-caption text-caption text-on-surface-variant">8 Oct, 11:30 AM</span>
+<span class="text-[10px] text-on-surface-variant">•</span>
+<span class="font-caption text-[11px] font-semibold text-primary">Bill #B-3992</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-headline-md font-bold text-tertiary">+₹8,200</span>
+<span class="font-caption text-[11px] text-on-surface-variant">Bal: ₹17,800</span>
+</div>
+</div>
+</div>
+<!-- Entry 4: UPI Payment Received -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-primary-fixed text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">qr_code_2</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-bilingual-primary text-bilingual-primary font-bold text-on-surface">Payment Received (UPI Jama)</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="font-caption text-caption text-on-surface-variant">1 Oct, 6:00 PM</span>
+<span class="text-[10px] text-on-surface-variant">•</span>
+<span class="font-caption text-[11px] text-on-surface-variant">GooglePay / SBI ref #8921</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col items-end">
+<span class="font-headline-md text-headline-md font-bold text-primary">-₹10,000</span>
+<span class="font-caption text-[11px] text-on-surface-variant">Bal: ₹9,600</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Voice Entry Sticky Quick-Bar for Staff & Merchant -->
+<div class="sticky bottom-2 mt-space-lg w-full z-20">
+<div class="bg-surface-container-lowest/95 backdrop-blur-md rounded-full shadow-xl p-1.5 flex items-center justify-between">
+<div class="flex items-center gap-2 pl-3">
+<div class="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">graphic_eq</span>
+</div>
+<div class="flex flex-col leading-tight">
+<span class="font-caption text-[12px] font-bold text-on-surface">Voice Khata Entry</span>
+<span class="font-caption text-[10px] text-on-surface-variant">"Ramesh ko 2 bori chawal diya..."</span>
+</div>
+</div>
+<button aria-label="Bolkar entry likhein" class="h-12 px-5 rounded-full bg-primary text-on-primary flex items-center gap-2 shadow-md hover:bg-primary-container active:scale-95 transition-transform" id="main-mic-trigger">
+<span class="material-symbols-outlined text-[22px]">mic</span>
+<span class="font-label-md text-label-md font-bold">Bolkar Likhein</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  function toggleDetails(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.toggle('hidden');
+    }
+  }
+
+  const micBtn = document.getElementById('main-mic-trigger');
+  if (micBtn) {
+    micBtn.addEventListener('click', function() {
+      const originalText = this.innerHTML;
+      this.innerHTML = '<span class="material-symbols-outlined animate-pulse text-[22px]">hearing</span><span class="font-label-md text-label-md font-bold">Sun rahe hain...</span>';
+      setTimeout(() => {
+        this.innerHTML = originalText;
+      }, 3000);
+    });
+  }
+
+  const audioBtn = document.getElementById('audio-readout-btn');
+  if (audioBtn) {
+    audioBtn.addEventListener('click', function() {
+      const icon = this.querySelector('.material-symbols-outlined');
+      if (icon) {
+        icon.innerText = 'graphic_eq';
+        setTimeout(() => {
+          icon.innerText = 'volume_up';
+        }, 2500);
+      }
+    });
+  }
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-2px_16px_rgba(46,58,135,0.06)]" data-active-classes="text-primary font-semibold"><div class="flex justify-around items-center h-20 px-space-xs"><a class="flex flex-col items-center justify-center min-h-[52px] min-w-[56px] px-space-xs py-1 text-on-surface-variant transition-colors" data-path="home" href="#"><span class="material-symbols-outlined text-[24px]">home</span><span class="font-caption text-caption mt-0.5">Ghar / Home</span></a><a class="flex flex-col items-center justify-center min-h-[52px] min-w-[56px] px-space-xs py-1 text-on-surface-variant transition-colors" data-path="khata" href="#"><span class="material-symbols-outlined text-[24px]">menu_book</span><span class="font-caption text-caption mt-0.5">Khata / Ledger</span></a><a class="flex flex-col items-center justify-center min-h-[52px] min-w-[56px] px-space-xs py-1 text-on-surface-variant transition-colors" data-path="maal" href="#"><span class="material-symbols-outlined text-[24px]">inventory_2</span><span class="font-caption text-caption mt-0.5">Maal / Stock</span></a><a class="flex flex-col items-center justify-center min-h-[52px] min-w-[56px] px-space-xs py-1 text-on-surface-variant transition-colors" data-path="more" href="#"><span class="material-symbols-outlined text-[24px]">grid_view</span><span class="font-caption text-caption mt-0.5">Aur / More</span></a></div></nav></body></html>

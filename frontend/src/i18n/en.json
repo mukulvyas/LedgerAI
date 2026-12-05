@@ -1,0 +1,140 @@
+{
+  "nav": {
+    "home": "Home",
+    "ledger": "Ledger",
+    "stock": "Stock",
+    "more": "More"
+  },
+  "login": {
+    "quote": "Your shop's digital ledger that writes entries as you speak.",
+    "subQuote": "100% voice-first entries, zero hassle",
+    "otpLabel": "Sign in fast with SMS OTP",
+    "firstTime": "Demo Ready",
+    "phoneBtn": "Continue with Phone Number",
+    "or": "or",
+    "googleBtn": "Continue with Google",
+    "privacy": "Your shop data stays private and is never shared with anyone."
+  },
+  "setup": {
+    "stepLabel": "Step 1 of 3",
+    "subtitle": "Shop Onboarding • Language Setup",
+    "title": "Choose your language",
+    "desc": "Choose your preferred language for speaking and reading daily ledger entries.",
+    "micTitle": "Speak to record entries",
+    "micDesc": "Microphone access lets you speak credit entries, payments, and stock checks fast.",
+    "allowMic": "Allow Microphone Access",
+    "continue": "Continue",
+    "footerNote": "You can change your language anytime from Shop Settings."
+  },
+  "home": {
+    "hello": "Hello",
+    "tapAndSpeak": "Tap and speak",
+    "tapHint": "Speak in English, Hindi, Tamil & more",
+    "trySaying": "Try saying:",
+    "sampleQuote": "Add 10 kilos of Sona Masoori rice and 2 litres of oil on credit for Ramesh.",
+    "todaysCredit": "Today's credit",
+    "lowStock": "Low stock",
+    "needsApproval": "Needs approval",
+    "todaysEntries": "Today's entries",
+    "recent": "Recent",
+    "seeAll": "See all",
+    "saved": "Saved",
+    "pendingApproval": "Pending approval",
+    "offlineBanner": "You are offline. Voice entries require an internet connection."
+  },
+  "listen": {
+    "live": "Live",
+    "listening": "Listening...",
+    "speakNaturally": "Speak naturally — mixed languages work too",
+    "transcriptLabel": "Live Transcript",
+    "detected": "Detected entry",
+    "interruptHint": "You can interrupt or correct anytime while I speak",
+    "unclearHint": "I couldn't hear that clearly. Could you say it again?",
+    "retry": "Retry",
+    "stop": "Stop",
+    "stopAndReview": "Stop and Review",
+    "typeManually": "Type manually instead",
+    "sendText": "Send"
+  },
+  "confirm": {
+    "title": "Check entry",
+    "subtitle": "Confirm details heard by the voice assistant",
+    "hearAgain": "Hear again",
+    "customer": "Customer",
+    "change": "Change",
+    "disambiguateTitle": "Which customer did you mean?",
+    "itemDetails": "Item Details",
+    "credit": "Credit",
+    "totalAmount": "Total Credit Amount",
+    "yesSave": "Yes, save it",
+    "stockNotice": "Stock will be updated automatically after confirmation."
+  },
+  "approval": {
+    "waitingTitle": "Owner Approval",
+    "waitingBadge": "Pending",
+    "limitExceeded": "Credit limit exceeded. Owner approval needed.",
+    "serveNext": "Serve Next Customer",
+    "backHome": "Back to Home",
+    "keepServing": "You can keep serving other customers!",
+    "keepServingSub": "We will notify you by voice as soon as the owner responds.",
+    "neededTitle": "Approval Needed",
+    "approveBtn": "Approve Entry",
+    "rejectBtn": "Reject Entry",
+    "overLimitBy": "Over limit by",
+    "previousDue": "Previous Credit Due",
+    "newBalance": "New Total Balance",
+    "optionalNote": "Speak or type an optional note..."
+  },
+  "success": {
+    "confirmed": "Entry Confirmed",
+    "title": "Entry saved",
+    "subtitle": "Ledger, stock, and invoice are up to date",
+    "savedLedger": "Saved to ledger",
+    "stockUpdated": "Stock updated",
+    "invoiceSent": "Invoice sent on WhatsApp",
+    "undoPrompt": "Made a mistake?",
+    "undo": "Undo",
+    "newVoice": "New Voice Entry",
+    "seeWhatHappened": "What happened"
+  },
+  "timeline": {
+    "title": "What happened",
+    "subtitle": "Step-by-step agent & human audit trail",
+    "humanApproved": "Human Approved",
+    "automatedStep": "Automated",
+    "backHome": "Done, Back to Home",
+    "downloadPdf": "Download GST Invoice PDF"
+  },
+  "ledger": {
+    "title": "Ledger",
+    "subtitle": "Customer balances & credit limits",
+    "all": "All",
+    "creditDue": "Credit due",
+    "settled": "Settled",
+    "totalCreditDue": "Total Credit Due",
+    "searchPlaceholder": "Search customer name or phone...",
+    "addCustomer": "Add New Customer",
+    "recordPayment": "+ Payment In",
+    "addCredit": "- Add Credit"
+  },
+  "stock": {
+    "title": "Stock",
+    "subtitle": "Shop & warehouse inventory",
+    "totalItems": "Total Items",
+    "lowStock": "Low Stock",
+    "outOfStock": "Out of Stock",
+    "reorderAlert": "Reorder Alert",
+    "draftPo": "Draft Purchase Order",
+    "searchPlaceholder": "Search item or SKU..."
+  },
+  "settings": {
+    "title": "More & Settings",
+    "subtitle": "Shop rules, voice & account settings",
+    "voiceAndLang": "Voice & Language",
+    "appLang": "App & Voice Language",
+    "demoRole": "Demo Role Switcher",
+    "devLatency": "Developer Latency Panel",
+    "demoMode": "Demo Mode Flows",
+    "logout": "Log Out"
+  }
+}

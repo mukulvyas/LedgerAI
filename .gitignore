@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.json.key
+service-account*.json
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+frontend/test-results/
+*.db
+ledgerai_invoices/
+
+# Evals generated audio & reports (keep templates/datasets)
+evals/audio/generated/
+evals/reports/*/report.json
+evals/reports/*/*.png
+*.wav
+*.mp3
+*.pcm
+
+# OS
+.DS_Store
