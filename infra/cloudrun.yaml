@@ -1,0 +1,35 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ledgerai-gateway
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "5"
+    spec:
+      timeoutSeconds: 3600
+      containers:
+        - image: gcr.io/PROJECT_ID/ledgerai-gateway:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APP_ENV
+              value: "prod"
+            - name: REPO_BACKEND
+              value: "firestore"
+            - name: AUTH_MODE
+              value: "firebase"
+            - name: MESSAGING_PROVIDER
+              value: "whatsapp_cloud"
+            - name: GEMINI_LIVE_MODEL
+              value: "gemini-2.5-flash-native-audio-preview-12-2025"
+            - name: GEMINI_BACKOFFICE_MODEL
+              value: "gemini-2.5-flash"
+          resources:
+            limits:
+              cpu: "1"
+              memory: "1Gi"

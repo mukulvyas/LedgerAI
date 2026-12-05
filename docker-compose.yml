@@ -1,0 +1,30 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - REPO_BACKEND=sqlite
+      - SQLITE_DB_PATH=/data/ledgerai.db
+      - MESSAGING_PROVIDER=mock
+      - AUTH_MODE=mock
+    volumes:
+      - ledgerai_data:/data
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    depends_on:
+      - backend
+
+volumes:
+  ledgerai_data:

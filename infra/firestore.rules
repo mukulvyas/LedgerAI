@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function belongsToShop(shopId) {
+      return isSignedIn() && request.auth.token.shop_id == shopId;
+    }
+    function isOwner(shopId) {
+      return belongsToShop(shopId) && request.auth.token.role == 'owner';
+    }
+
+    match /shops/{shopId} {
+      allow read: if belongsToShop(shopId);
+      allow write: if isOwner(shopId);
+
+      // Append-only ledger, stock movements, and audit logs: client direct writes denied; backend Admin SDK only
+      match /ledger_entries/{entryId} {
+        allow read: if belongsToShop(shopId);
+        allow write: if false;
+      }
+      match /stock_movements/{movId} {
+        allow read: if belongsToShop(shopId);
+        allow write: if false;
+      }
+      match /audit_log/{auditId} {
+        allow read: if isOwner(shopId);
+        allow write: if false;
+      }
+      match /approvals/{approvalId} {
+        allow read: if belongsToShop(shopId);
+        allow write: if false;
+      }
+      match /{subcollection}/{docId} {
+        allow read: if belongsToShop(shopId);
+        allow write: if false;
+      }
+    }
+  }
+}

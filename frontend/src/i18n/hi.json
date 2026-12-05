@@ -1,0 +1,140 @@
+{
+  "nav": {
+    "home": "होम",
+    "ledger": "खाता",
+    "stock": "माल",
+    "more": "और"
+  },
+  "login": {
+    "quote": "आपकी दुकान का डिजिटल खाता जो बोलने पर लिखता है।",
+    "subQuote": "100% बोलकर एंट्री, बिना किसी झंझट",
+    "otpLabel": "SMS OTP से तुरंत शुरू करें",
+    "firstTime": "डेमो तैयार",
+    "phoneBtn": "फ़ोन नंबर से जारी रखें",
+    "or": "या",
+    "googleBtn": "Google से जारी रखें",
+    "privacy": "आपका दुकान डेटा सुरक्षित रहता है और किसी से साझा नहीं होता।"
+  },
+  "setup": {
+    "stepLabel": "कदम 1 / 3",
+    "subtitle": "दुकान सेटअप • भाषा चुनें",
+    "title": "अपनी भाषा चुनिए",
+    "desc": "बोलने और खाता पढ़ने के लिए अपनी पसंदीदा भाषा चुनें।",
+    "micTitle": "बोलकर एंट्री लिखें",
+    "micDesc": "माइक की अनुमति से आप बोलकर तुरंत उधार, पेमेंट और स्टॉक लिख सकते हैं।",
+    "allowMic": "माइक की अनुमति दें",
+    "continue": "आगे बढ़ें",
+    "footerNote": "आप सेटिंग्स से कभी भी भाषा बदल सकते हैं।"
+  },
+  "home": {
+    "hello": "नमस्ते",
+    "tapAndSpeak": "दबाइए और बोलिए",
+    "tapHint": "हिंदी, अंग्रेज़ी, तमिल आदि में बोलें",
+    "trySaying": "जैसे बोलें:",
+    "sampleQuote": "रमेश को 10 किलो सोना मसूरी चावल और 2 लीटर तेल उधार लिख दो।",
+    "todaysCredit": "आज का उधार",
+    "lowStock": "कम स्टॉक",
+    "needsApproval": "मंज़ूरी बाकी",
+    "todaysEntries": "आज की एंट्री",
+    "recent": "हाल की",
+    "seeAll": "सभी देखें",
+    "saved": "लिख दिया",
+    "pendingApproval": "मंज़ूरी बाकी",
+    "offlineBanner": "इंटरनेट बंद है। वॉइस एंट्री के लिए नेटवर्क चाहिए।"
+  },
+  "listen": {
+    "live": "लाइव",
+    "listening": "सुन रहे हैं...",
+    "speakNaturally": "आराम से बोलिए — मिली-जुली भाषा भी चलेगी",
+    "transcriptLabel": "आपकी आवाज़",
+    "detected": "पहचानी गई एंट्री",
+    "interruptHint": "आप बीच में बोलकर सुधार कर सकते हैं",
+    "unclearHint": "आवाज़ साफ़ नहीं आई। कृपया दोबारा बोलें।",
+    "retry": "दोबारा",
+    "stop": "रोको",
+    "stopAndReview": "रोको और जांचें",
+    "typeManually": "टाइप करके लिखें",
+    "sendText": "भेजें"
+  },
+  "confirm": {
+    "title": "एंट्री जांचें",
+    "subtitle": "आवाज़ से दर्ज विवरण की पुष्टि करें",
+    "hearAgain": "दोबारा सुनें",
+    "customer": "ग्राहक",
+    "change": "बदलें",
+    "disambiguateTitle": "आप किस ग्राहक की बात कर रहे हैं?",
+    "itemDetails": "सामान का विवरण",
+    "credit": "उधार",
+    "totalAmount": "कुल उधार राशि",
+    "yesSave": "हाँ, लिख दो",
+    "stockNotice": "पुष्टि के बाद स्टॉक अपने आप कम हो जाएगा।"
+  },
+  "approval": {
+    "waitingTitle": "मालिक की मंज़ूरी",
+    "waitingBadge": "इंतज़ार",
+    "limitExceeded": "उधार सीमा पार हो रही है। मालिक की मंज़ूरी चाहिए।",
+    "serveNext": "अगले ग्राहक को देखें",
+    "backHome": "होम पर जाएं",
+    "keepServing": "आप दूसरे ग्राहकों का काम जारी रख सकते हैं!",
+    "keepServingSub": "मालिक के जवाब देते ही आपको आवाज़ से सूचना मिल जाएगी।",
+    "neededTitle": "मंज़ूरी चाहिए",
+    "approveBtn": "मंज़ूर करें",
+    "rejectBtn": "अस्वीकार करें",
+    "overLimitBy": "सीमा से अधिक",
+    "previousDue": "पिछला बाकी",
+    "newBalance": "नया कुल बाकी",
+    "optionalNote": "वैकल्पिक नोट बोलें या लिखें..."
+  },
+  "success": {
+    "confirmed": "एंट्री पक्की",
+    "title": "एंट्री हो गई",
+    "subtitle": "खाता, स्टॉक और बिल अपडेट हो गए",
+    "savedLedger": "खाते में लिखा",
+    "stockUpdated": "स्टॉक अपडेट हुआ",
+    "invoiceSent": "WhatsApp पर बिल भेजा",
+    "undoPrompt": "गलती से एंट्री हुई?",
+    "undo": "वापस लो",
+    "newVoice": "नई एंट्री बोलें",
+    "seeWhatHappened": "क्या क्या हुआ"
+  },
+  "timeline": {
+    "title": "क्या क्या हुआ",
+    "subtitle": "एजेंट और इंसान की मंज़ूरी का पूरा विवरण",
+    "humanApproved": "इंसान ने मंज़ूर किया",
+    "automatedStep": "स्वचालित",
+    "backHome": "ठीक है, होम पर चलें",
+    "downloadPdf": "GST बिल PDF डाउनलोड करें"
+  },
+  "ledger": {
+    "title": "खाता",
+    "subtitle": "ग्राहकों का हिसाब और उधार सीमा",
+    "all": "सभी",
+    "creditDue": "उधार बाकी",
+    "settled": "चुकता",
+    "totalCreditDue": "कुल उधार बाकी",
+    "searchPlaceholder": "ग्राहक का नाम या फ़ोन खोजें...",
+    "addCustomer": "नया ग्राहक जोड़ें",
+    "recordPayment": "+ जमा करें",
+    "addCredit": "- उधार दें"
+  },
+  "stock": {
+    "title": "माल",
+    "subtitle": "दुकान और गोदाम का स्टॉक",
+    "totalItems": "कुल सामान",
+    "lowStock": "कम स्टॉक",
+    "outOfStock": "खत्म",
+    "reorderAlert": "रीऑर्डर अलर्ट",
+    "draftPo": "ऑर्डर ड्राफ़्ट बनाएं",
+    "searchPlaceholder": "सामान खोजें..."
+  },
+  "settings": {
+    "title": "और / सेटिंग्स",
+    "subtitle": "दुकान के नियम, भाषा और खाता सेटिंग्स",
+    "voiceAndLang": "आवाज़ और भाषा",
+    "appLang": "ऐप और आवाज़ की भाषा",
+    "demoRole": "डेमो भूमिका बदलें",
+    "devLatency": "डेवलपर लेटेंसी पैनल",
+    "demoMode": "डेमो मोड फ़्लो",
+    "logout": "लॉग आउट"
+  }
+}

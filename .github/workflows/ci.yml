@@ -1,0 +1,57 @@
+name: LedgerAI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  brand-and-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check brand consistency
+        run: ./scripts/check_brand.sh
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: |
+          cd backend
+          ruff check src mcp_server tests
+
+      - name: Strict typecheck (domain & guardrails)
+        run: |
+          cd backend
+          mypy src/ledgerai/domain src/ledgerai/guardrails
+
+      - name: Run unit, property, security, MCP, and integration tests
+        run: |
+          cd backend
+          pytest tests/unit tests/property tests/security tests/mcp tests/integration
+
+      - name: Run safety eval gates
+        run: |
+          python3 -m evals.safety.run_safety_suite
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install & build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build

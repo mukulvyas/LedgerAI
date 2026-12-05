@@ -1,0 +1,16 @@
+{
+  "name": "LedgerAI",
+  "short_name": "LedgerAI",
+  "description": "Speak. It's recorded. Real-time voice ledger agent for kirana & wholesale shops.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f9fd",
+  "theme_color": "#152270",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
