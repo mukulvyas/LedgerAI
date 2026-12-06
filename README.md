@@ -142,7 +142,7 @@ The root [`Dockerfile`](Dockerfile) and [`infra/Dockerfile.backend`](infra/Docke
 
 #### Option A: Google Cloud Console (No Local Docker/CLI Required)
 1. Open **Google Cloud Console → Cloud Run → Create Service**.
-2. Select **Continuously deploy from a repository** → connect `mukulvyas/LedgerAI` (branch `redesign-friendly-voice-ui`) → build with **Dockerfile** (`/Dockerfile`).
+2. Select **Continuously deploy from a repository** → connect `mukulvyas/LedgerAI` (branch `main`) → build with **Dockerfile** (`/Dockerfile`).
 3. Set **Container port** to `8080`, **Request timeout** to `3600` seconds (for live voice WebSockets), and **Authentication** to *Allow unauthenticated invocations* (Firebase Auth / Bearer tokens authenticate users in-app).
 4. Add environment variables / Secret Manager references from [`.env.example`](.env.example):
    - Demo/Hackathon quick deploy: `APP_ENV=prod`, `REPO_BACKEND=memory` (or `firestore`), `AUTH_MODE=mock`, `MESSAGING_PROVIDER=mock`, `GEMINI_API_KEY` (or `GOOGLE_CLOUD_PROJECT`)
