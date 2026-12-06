@@ -42,8 +42,11 @@ def test_websocket_barge_in_confirmation_gate_and_commit(tmp_path: Path) -> None
     app, transport, _repo = _make_test_app(tmp_path)
 
     with TestClient(app) as client:
-        # Health & REST endpoints
+        # Health & REST endpoints + SPA fallback
         assert client.get("/healthz").status_code == 200
+        assert client.get("/api/does-not-exist").status_code == 404
+        spa_root = client.get("/")
+        assert spa_root.status_code in {200, 404}  # 200 when frontend/dist is built
         me = client.get("/api/me", headers={"Authorization": "Bearer mock:user_staff_raju"}).json()
         assert me["brand"]["app_name"] == "LedgerAI"
         assert me["brand"]["tagline"] == "Speak. It's recorded."

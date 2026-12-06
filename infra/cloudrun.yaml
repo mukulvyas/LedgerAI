@@ -15,7 +15,7 @@ spec:
       containers:
         - image: gcr.io/PROJECT_ID/ledgerai-gateway:latest
           ports:
-            - containerPort: 8000
+            - containerPort: 8080
           env:
             - name: APP_ENV
               value: "prod"

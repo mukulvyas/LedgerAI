@@ -5,14 +5,16 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from ledgerai.api.deps import AppContainer
 from ledgerai.api.routes import router as api_router
 from ledgerai.api.webhooks import webhook_router
 from ledgerai.auth.firebase import verify_bearer_token
-from ledgerai.config import APP_NAME, TAGLINE, Settings, get_settings
+from ledgerai.config import APP_NAME, REPO_ROOT, TAGLINE, Settings, get_settings
 from ledgerai.domain.models import new_id
 from ledgerai.gateway.live_session import (
     GeminiLiveTransport,
@@ -232,6 +234,23 @@ def create_app(
             if shop_queue in listeners:
                 listeners.remove(shop_queue)
             await coordinator.stop()
+
+    dist_dir = (REPO_ROOT / "frontend" / "dist").resolve()
+    index_html = dist_dir / "index.html"
+    if index_html.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend_assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str) -> FileResponse:
+            if full_path.startswith(("api/", "ws/")) or full_path in {"api", "ws", "healthz"}:
+                raise HTTPException(status_code=404, detail="Not found")
+            if full_path:
+                candidate = (dist_dir / full_path).resolve()
+                if candidate.is_file() and candidate.is_relative_to(dist_dir):
+                    return FileResponse(candidate)
+            return FileResponse(index_html)
 
     return app
 

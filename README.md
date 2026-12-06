@@ -137,15 +137,24 @@ Latest eval report: [`evals/reports/2026-12-06/report.md`](evals/reports/2026-12
    ```
    > **Note:** `FirestoreLedgerRepository.find_approval_by_id` and `find_invoice_by_whatsapp_message_id` query across shops using collection group queries (`approvals` on `approval_id`, `invoices` on `whatsapp_message_id`). Ensure single-field `COLLECTION_GROUP` exemptions are enabled in Firestore if Meta webhook callbacks arrive without `?shop_id=...`.
 
-### 2. Deploy Backend Gateway to Google Cloud Run
-The backend container ([`infra/Dockerfile.backend`](infra/Dockerfile.backend)) bundles `fonts-noto-core` for Indic PDF rendering, installs `ledgerai` in editable mode so `/app/prompts` resolves cleanly, and serves FastAPI + WebSockets on port `8000` with a `3600s` timeout in [`infra/cloudrun.yaml`](infra/cloudrun.yaml).
+### 2. Deploy Directly from Google Cloud (Cloud Run Single-Service: Backend + Frontend PWA)
+The root [`Dockerfile`](Dockerfile) and [`infra/Dockerfile.backend`](infra/Dockerfile.backend) run a multi-stage build that compiles [`frontend/dist/`](frontend/) and serves the React PWA, FastAPI REST API, and `/ws/voice` WebSocket from **one single Cloud Run URL** (same-origin `/api` and `wss://.../ws/voice`, no CORS setup required).
 
+#### Option A: Google Cloud Console (No Local Docker/CLI Required)
+1. Open **Google Cloud Console → Cloud Run → Create Service**.
+2. Select **Continuously deploy from a repository** → connect `mukulvyas/LedgerAI` (branch `redesign-friendly-voice-ui`) → build with **Dockerfile** (`/Dockerfile`).
+3. Set **Container port** to `8080`, **Request timeout** to `3600` seconds (for live voice WebSockets), and **Authentication** to *Allow unauthenticated invocations* (Firebase Auth / Bearer tokens authenticate users in-app).
+4. Add environment variables / Secret Manager references from [`.env.example`](.env.example):
+   - Demo/Hackathon quick deploy: `APP_ENV=prod`, `REPO_BACKEND=memory` (or `firestore`), `AUTH_MODE=mock`, `MESSAGING_PROVIDER=mock`, `GEMINI_API_KEY` (or `GOOGLE_CLOUD_PROJECT`)
+   - Production deploy: `APP_ENV=prod`, `REPO_BACKEND=firestore`, `AUTH_MODE=firebase`, `MESSAGING_PROVIDER=whatsapp_cloud`, `GOOGLE_CLOUD_PROJECT`, `FIREBASE_PROJECT_ID`, `CONFIRM_TOKEN_SECRET`, `APPROVAL_SIGNING_SECRET`, `WHATSAPP_*`
+
+#### Option B: `gcloud` CLI (Cloud Build + Cloud Run)
 ```bash
 export PROJECT_ID="your-gcp-project-id"
 export REGION="asia-south1"
 
-# Build & push container image
-gcloud builds submit --tag "gcr.io/${PROJECT_ID}/ledgerai-gateway:latest" -f infra/Dockerfile.backend .
+# Build & push container image in Cloud Build (no local Docker required)
+gcloud builds submit --tag "gcr.io/${PROJECT_ID}/ledgerai-gateway:latest" .
 
 # Deploy to Cloud Run (set secrets via Secret Manager in production)
 gcloud run deploy ledgerai-gateway \
@@ -153,10 +162,11 @@ gcloud run deploy ledgerai-gateway \
   --region "${REGION}" \
   --platform managed \
   --allow-unauthenticated \
+  --port 8080 \
   --timeout 3600 \
   --memory 1Gi \
   --cpu 1 \
-  --set-env-vars "APP_ENV=prod,REPO_BACKEND=firestore,AUTH_MODE=firebase,MESSAGING_PROVIDER=whatsapp_cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIREBASE_PROJECT_ID=${PROJECT_ID},CORS_ORIGINS=https://your-frontend-domain.web.app"
+  --set-env-vars "APP_ENV=prod,REPO_BACKEND=firestore,AUTH_MODE=firebase,MESSAGING_PROVIDER=whatsapp_cloud,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIREBASE_PROJECT_ID=${PROJECT_ID}"
 ```
 
 Configure sensitive variables via **Google Cloud Secret Manager** (`--set-secrets`):
