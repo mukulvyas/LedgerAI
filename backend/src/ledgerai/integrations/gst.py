@@ -40,6 +40,17 @@ class GstInvoiceSummary(BaseModel):
     credit_due_paise: int
 
 
+def resolve_gst_state_code(state_code: str, gstin: str) -> str:
+    """Resolve 2-digit Indian GST state code from explicit field or GSTIN prefix."""
+    sc = (state_code or "").strip()
+    if sc:
+        return sc
+    g = (gstin or "").strip()
+    if len(g) >= 2 and g[:2].isdigit():
+        return g[:2]
+    return ""
+
+
 def build_gst_summary(
     *,
     invoice_number: str,
@@ -48,7 +59,9 @@ def build_gst_summary(
     entry: LedgerEntry,
 ) -> GstInvoiceSummary:
     """Compute itemized GST summary for an invoice. Prototype — verify tax rules with a CA."""
-    inter_state = bool(party.state_code and shop.state_code and party.state_code != shop.state_code)
+    seller_state = resolve_gst_state_code(shop.state_code, shop.gstin) or shop.state_code
+    buyer_state = resolve_gst_state_code(party.state_code, party.gstin)
+    inter_state = bool(buyer_state and seller_state and buyer_state != seller_state)
     breakdown: list[GstLineBreakdown] = []
     for line in entry.lines:
         cgst, sgst, igst = compute_gst_paise(
@@ -76,10 +89,10 @@ def build_gst_summary(
         invoice_number=invoice_number,
         seller_name=shop.name,
         seller_gstin=shop.gstin or "29AAACS1234F1Z5",
-        seller_state_code=shop.state_code,
+        seller_state_code=seller_state,
         buyer_name=party.name,
         buyer_gstin=party.gstin,
-        place_of_supply=party.state_code or shop.state_code,
+        place_of_supply=buyer_state or seller_state,
         inter_state=inter_state,
         lines=breakdown,
         subtotal_paise=entry.subtotal_paise,

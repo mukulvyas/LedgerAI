@@ -100,7 +100,13 @@ def evaluate_proposal(
 ) -> Proposal:
     """Dry-run validation and policy evaluation. Never mutates ledger or stock."""
     ts = now or utc_now()
-    inter_state = bool(party.state_code and shop.state_code and party.state_code != shop.state_code)
+    seller_state = (shop.state_code or "").strip() or (
+        shop.gstin[:2] if len(shop.gstin or "") >= 2 and shop.gstin[:2].isdigit() else ""
+    )
+    buyer_state = (party.state_code or "").strip() or (
+        party.gstin[:2] if len(party.gstin or "") >= 2 and party.gstin[:2].isdigit() else ""
+    )
+    inter_state = bool(buyer_state and seller_state and buyer_state != seller_state)
 
     lines: list[ProposalLine] = []
     subtotal_paise = 0

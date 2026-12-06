@@ -9,11 +9,43 @@ import { LANGUAGE_OPTIONS } from "../i18n";
 import { formatRupees } from "../state/api";
 import { useApp } from "../state/AppContext";
 
-const QUICK_PHRASES = [
-  "10 kg rice + 2L oil credit for Ramesh",
-  "Ramesh paid ₹1,000 by UPI",
-  "Undo last entry",
-];
+const QUICK_PHRASES_BY_LANG: Record<string, string[]> = {
+  en: [
+    "10 kg rice + 2L oil credit for Ramesh",
+    "Ramesh paid ₹1,000 by UPI",
+    "Undo last entry",
+  ],
+  hi: [
+    "मुरुगन को 5 लीटर तेल उधार लिख दो",
+    "रमेश ने 1000 जमा किए",
+    "वापस लो",
+  ],
+  ta: [
+    "முருகனுக்கு 5 லிட்டர் எண்ணெய் கடன்",
+    "ரமேஷ் நாயுடு 1000 வரவு",
+    "ரத்து செய்",
+  ],
+  te: [
+    "మురుగన్ కు 5 లీటర్ నూనె అప్పు",
+    "రమేష్ నాయుడు 1000 జమ",
+    "రద్దు చేయి",
+  ],
+  kn: [
+    "ಮುರುಗನ್ ಗೆ 5 ಲೀಟರ್ ಎಣ್ಣೆ ಉದ್ರಿ",
+    "ರಮೇಶ್ ನಾಯ್ಡು 1000 ಜಮಾ",
+    "ರದ್ದು ಮಾಡು",
+  ],
+  mr: [
+    "मुरुगन साठी 5 लिटर तेल उधार",
+    "रमेश ने 1000 जमा दिले",
+    "रद्द करा",
+  ],
+  bn: [
+    "মুরুগান কে 5 লিটার তেল বাকি",
+    "রমেশ নাইডু 1000 জমা",
+    "বাতিল করো",
+  ],
+};
 
 /**
  * Staff Home (/staff):
@@ -40,6 +72,9 @@ export const StaffDashboardScreen: React.FC = () => {
 
   const currentLangLabel =
     LANGUAGE_OPTIONS.find((l) => l.code === language)?.englishName || "English";
+  const quickPhrases =
+    QUICK_PHRASES_BY_LANG[language === "hinglish" ? "hi" : language === "tanglish" ? "ta" : language] ||
+    QUICK_PHRASES_BY_LANG.en;
   const pendingList = approvals.filter((a) => a.status === "pending");
   const firstName = (user?.name || "Raju").trim().split(" ")[0];
   const lowStockLabel = `${lowStockCount} ${lowStockCount === 1 ? "item" : "items"}`;
@@ -110,7 +145,7 @@ export const StaffDashboardScreen: React.FC = () => {
 
         {/* Tappable Example Phrases */}
         <div className="w-full flex flex-wrap justify-center gap-2 mt-4">
-          {QUICK_PHRASES.map((phrase) => (
+          {quickPhrases.map((phrase) => (
             <button
               key={phrase}
               type="button"

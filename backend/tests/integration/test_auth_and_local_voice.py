@@ -1,16 +1,22 @@
 """Integration tests for OTP/Google auth, shop onboarding, seeded data, and LocalVoicePipelineTransport."""
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from ledgerai.config import Settings
 from ledgerai.integrations.messaging_mock import MockMessagingProvider
 from ledgerai.main import create_app
 from ledgerai.repositories.memory import InMemoryLedgerRepository
+from ledgerai.repositories.sqlite import SqliteLedgerRepository
 
 
 def _app() -> TestClient:
     repo = InMemoryLedgerRepository()
     messaging = MockMessagingProvider()
     settings = Settings(
+        _env_file=None,
+        gemini_api_key="",
+        google_cloud_project="",
         confirm_token_secret="auth-test-confirm",
         approval_signing_secret="auth-test-approval",
         repo_backend="memory",
@@ -189,3 +195,136 @@ def test_receipt_pdf_generation_and_owner_stock_approvals() -> None:
         )
         assert stmt_res.status_code == 200
         assert stmt_res.content.startswith(b"%PDF")
+
+        # 3. Owner daily digest is owner-only
+        staff_digest = client.get("/api/owner/digest", headers=staff_hdr)
+        assert staff_digest.status_code == 403
+        owner_digest = client.get("/api/owner/digest", headers=owner_hdr)
+        assert owner_digest.status_code == 200
+        assert "summary" in owner_digest.json()
+        assert "highlight_action" in owner_digest.json()
+
+
+def test_new_shop_owner_onboarding_and_staff_invite_flow(tmp_path: Path) -> None:
+    db_file = tmp_path / "shop_onboarding.db"
+    sqlite_repo = SqliteLedgerRepository(db_file)
+    messaging = MockMessagingProvider()
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="",
+        google_cloud_project="",
+        confirm_token_secret="onboarding-test-confirm",
+        approval_signing_secret="onboarding-test-approval",
+        repo_backend="sqlite",
+        sqlite_db_path=str(db_file),
+        messaging_provider="mock",
+        auth_mode="mock",
+    )
+    app = create_app(settings=settings, repo=sqlite_repo, messaging=messaging, seed_on_startup=True)
+
+    with TestClient(app) as client:
+        # 1. Brand new user signs in with their phone -> gets needs_onboarding + onboarding_token
+        v1 = client.post(
+            "/api/auth/otp/verify",
+            json={"phone": "+919900112233", "otp": "628491"},
+        )
+        assert v1.status_code == 200
+        d1 = v1.json()
+        assert d1["needs_onboarding"] is True
+        ob_tok = d1["onboarding_token"]
+
+        # 2. Creates their own new Shop -> becomes Owner of that new shop
+        c_shop = client.post(
+            "/api/onboarding/create-shop",
+            json={
+                "onboarding_token": ob_tok,
+                "owner_name": "Mukul",
+                "shop_name": "Vyas Kirana",
+                "shop_address": "MG Road",
+                "seed_sample_items": True,
+            },
+        )
+        assert c_shop.status_code == 201, c_shop.text
+        cs_data = c_shop.json()
+        owner_tok = cs_data["token"]
+        owner_hdr = {"Authorization": f"Bearer {owner_tok}"}
+        assert cs_data["user"]["role"] == "owner"
+        shop_id = cs_data["shop"]["shop_id"]
+        invite_code = cs_data["shop"]["invite_code"]
+        assert shop_id != "shop_sri_lakshmi"
+        assert len(invite_code) == 6
+
+        # 3. Owner pre-adds Staff #1 ("Ravi") by phone number -> Ravi logs in automatically as Staff
+        add_s1 = client.post(
+            "/api/shop/staff",
+            headers=owner_hdr,
+            json={"name": "Ravi", "phone": "+91 98111 22233"},
+        )
+        assert add_s1.status_code == 201, add_s1.text
+        ravi_id = add_s1.json()["member"]["user_id"]
+
+        ravi_login = client.post(
+            "/api/auth/otp/verify",
+            json={"phone": "9811122233", "otp": "628491", "role": "owner"},  # role hint ignored!
+        )
+        assert ravi_login.status_code == 200
+        assert ravi_login.json()["needs_onboarding"] is False
+        assert ravi_login.json()["user"]["role"] == "staff"
+        assert ravi_login.json()["user"]["shop_id"] == shop_id
+        ravi_tok = ravi_login.json()["token"]
+
+        # 4. Brand-new Staff #2 ("Priya") joins via Google + Invite Code
+        g_priya = client.post(
+            "/api/auth/google",
+            json={"email": "priya@example.com", "name": "Priya"},
+        )
+        assert g_priya.status_code == 200
+        assert g_priya.json()["needs_onboarding"] is True
+        join_res = client.post(
+            "/api/onboarding/join-shop",
+            json={
+                "onboarding_token": g_priya.json()["onboarding_token"],
+                "invite_code": invite_code.lower(),
+                "name": "Priya",
+            },
+        )
+        assert join_res.status_code == 201, join_res.text
+        assert join_res.json()["user"]["role"] == "staff"
+        assert join_res.json()["user"]["shop_id"] == shop_id
+
+        # 5. Staff CANNOT view/add/remove staff or rotate invite code
+        assert client.get("/api/shop/staff", headers={"Authorization": f"Bearer {ravi_tok}"}).status_code == 403
+        assert (
+            client.post(
+                "/api/shop/staff",
+                headers={"Authorization": f"Bearer {ravi_tok}"},
+                json={"name": "Hack", "phone": "+919000000001"},
+            ).status_code
+            == 403
+        )
+
+        # 6. Owner removes Ravi -> Ravi can no longer log in or call APIs
+        rem = client.delete(f"/api/shop/staff/{ravi_id}", headers=owner_hdr)
+        assert rem.status_code == 200
+        assert client.get("/api/me", headers={"Authorization": f"Bearer {ravi_tok}"}).status_code == 403
+        assert (
+            client.post(
+                "/api/auth/otp/verify",
+                json={"phone": "+919811122233", "otp": "628491"},
+            ).status_code
+            == 403
+        )
+
+        # 7. Owner rotates invite code -> old code stops working
+        rot = client.post("/api/shop/invite-code/rotate", headers=owner_hdr)
+        assert rot.status_code == 200
+        assert rot.json()["invite_code"] != invite_code
+
+        # 8. Demo login option still logs into seeded Sri Lakshmi Traders cleanly
+        demo_res = client.post(
+            "/api/auth/otp/verify",
+            json={"phone": "", "otp": "628491", "role": "owner", "demo": True},
+        )
+        assert demo_res.status_code == 200
+        assert demo_res.json()["token"] == "mock:user_owner_suresh"
+

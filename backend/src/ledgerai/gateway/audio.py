@@ -17,6 +17,24 @@ def pcm16_rms(pcm_bytes: bytes) -> float:
     return math.sqrt(mean_sq)
 
 
+def estimate_snr_db(mixed_pcm: bytes, noise_floor_rms: float) -> float:
+    """Estimate SNR (dB) of mixed PCM16 speech relative to a measured noise floor RMS."""
+    mixed_rms = pcm16_rms(mixed_pcm)
+    if noise_floor_rms <= 0.0 or mixed_rms <= noise_floor_rms:
+        return 0.0 if mixed_rms > 0.0 else -60.0
+    signal_rms = math.sqrt(max(1.0, mixed_rms * mixed_rms - noise_floor_rms * noise_floor_rms))
+    return round(20.0 * math.log10(signal_rms / noise_floor_rms), 2)
+
+
+def is_speech_above_noise_floor(
+    pcm_bytes: bytes, *, noise_floor_rms: float = 0.0, min_rms: float = 180.0
+) -> bool:
+    """Return True when PCM16 frame energy exceeds both min_rms and noisy-counter floor."""
+    rms = pcm16_rms(pcm_bytes)
+    threshold = max(min_rms, noise_floor_rms * 1.15) if noise_floor_rms > 0 else min_rms
+    return rms >= threshold
+
+
 def chunk_pcm(pcm_bytes: bytes, *, chunk_ms: int = 100, sample_rate: int = INPUT_SAMPLE_RATE) -> list[bytes]:
     """Split raw PCM16 audio into fixed-duration chunks."""
     bytes_per_chunk = int(sample_rate * (chunk_ms / 1000.0)) * BYTES_PER_SAMPLE

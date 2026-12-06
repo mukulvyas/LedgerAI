@@ -25,6 +25,9 @@ async def _setup_mcp(tmp_path: Path) -> tuple[Any, LedgerToolRuntime]:
     await seed_demo_data(repo)
     messaging = MockMessagingProvider()
     settings = Settings(
+        _env_file=None,
+        gemini_api_key="",
+        google_cloud_project="",
         confirm_token_secret="test-mcp-confirm-secret",
         approval_signing_secret="test-mcp-approval-secret",
         repo_backend="memory",
@@ -51,6 +54,7 @@ async def test_mcp_full_example_flow_and_contracts(tmp_path: Path) -> None:
         tool_names = {t.name for t in tools_res.tools}
         expected_tools = {
             "resolve_party",
+            "create_party",
             "resolve_items",
             "check_stock",
             "get_credit_status",
@@ -290,3 +294,80 @@ async def test_mcp_full_example_flow_and_contracts(tmp_path: Path) -> None:
         events = tl.structured_content["events"]  # type: ignore[index]
         assert len(events) >= 9
         assert any(e["human_approved"] is True for e in events)
+
+
+@pytest.mark.asyncio
+async def test_mcp_create_party_no_phone_and_sku_resolution_and_errors(tmp_path: Path) -> None:
+    server, runtime = await _setup_mcp(tmp_path)
+    session_id = "sess_create_party"
+
+    async with Client(server) as client:
+        # 1. Create a new customer with NO phone number -> succeeds cleanly
+        cp = await client.call_tool(
+            "create_party",
+            {
+                "name": "Anita Kirana",
+                "phone": "",
+                "shop_id": DEMO_SHOP_ID,
+                "actor_user_id": DEMO_STAFF_ID,
+                "session_id": session_id,
+            },
+        )
+        assert cp.is_error is False
+        party_id = cp.structured_content["party_id"]  # type: ignore[index]
+        assert cp.structured_content["phone"] == ""  # type: ignore[index]
+
+        # 2. Guessed SKU like "SKU_SUGAR_2KG" resolves automatically to SUGAR_M30
+        prop = await client.call_tool(
+            "propose_transaction",
+            {
+                "party_id": party_id,
+                "lines": [{"sku": "SKU_SUGAR_2KG", "qty": 2}],
+                "type": "credit_sale",
+                "shop_id": DEMO_SHOP_ID,
+                "actor_user_id": DEMO_STAFF_ID,
+                "session_id": session_id,
+            },
+        )
+        assert prop.is_error is False
+        pdata = prop.structured_content
+        assert pdata is not None
+        assert pdata["total_paise"] == 9_240
+
+        # 3. Unknown unresolvable SKU surfaces clear ToolError message
+        bad_prop = await client.call_tool(
+            "propose_transaction",
+            {
+                "party_id": party_id,
+                "lines": [{"sku": "NONEXISTENT_WIDGET_999", "qty": 1}],
+                "type": "credit_sale",
+                "shop_id": DEMO_SHOP_ID,
+                "actor_user_id": DEMO_STAFF_ID,
+                "session_id": session_id,
+            },
+        )
+        assert bad_prop.is_error is True
+        err_txt = bad_prop.content[0].text  # type: ignore[union-attr]
+        assert "Unknown SKU" in err_txt and "resolve_items" in err_txt
+
+        # 4. Commit proposal for phone-less customer -> PDF generated cleanly
+        tok, _ = issue_confirm_token(
+            secret=runtime.settings.confirm_token_secret,
+            shop_id=DEMO_SHOP_ID,
+            proposal_id=pdata["proposal_id"],
+            payload_hash=pdata["payload_hash"],
+            session_id=session_id,
+        )
+        comm = await client.call_tool(
+            "commit_transaction",
+            {
+                "proposal_id": pdata["proposal_id"],
+                "confirm_token": tok,
+                "shop_id": DEMO_SHOP_ID,
+                "actor_user_id": DEMO_STAFF_ID,
+                "session_id": session_id,
+            },
+        )
+        assert comm.is_error is False
+        assert comm.structured_content["whatsapp_status"] == "generated"  # type: ignore[index]
+

@@ -2,22 +2,79 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BrandHeroMark } from "../components/BrandMark";
 import { APP_NAME, TAGLINE } from "../config/brand";
-import { apiFetch } from "../state/api";
+import { ApiUser, apiFetch } from "../state/api";
 import { useApp } from "../state/AppContext";
+
+interface AuthVerifyResponse {
+  needs_onboarding?: boolean;
+  onboarding_token?: string;
+  identity?: { phone?: string; email?: string; name?: string };
+  token?: string;
+  user?: ApiUser;
+}
 
 export const LoginScreen: React.FC = () => {
   const { dict, token, setToken, refreshDashboard } = useApp();
   const navigate = useNavigate();
 
+  // False = clean real account sign-in; True = classic Demo Shop role selector (Staff Raju / Owner Suresh)
+  const [demoView, setDemoView] = useState(false);
+
   const [roleChoice, setRoleChoice] = useState<"staff" | "owner">("staff");
-  const [phone, setPhone] = useState("+91 98765 00001");
+  const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [googleModalOpen, setGoogleModalOpen] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState("owner@srilakshmitraders.example");
+  const [googleEmail, setGoogleEmail] = useState("");
+  const [googleName, setGoogleName] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const completeAuth = async (res: AuthVerifyResponse, isDemoFlow: boolean) => {
+    if (res.needs_onboarding && res.onboarding_token) {
+      sessionStorage.setItem(
+        "ledgerai_onboarding",
+        JSON.stringify({
+          onboarding_token: res.onboarding_token,
+          identity: res.identity || {},
+        })
+      );
+      navigate("/setup");
+      return;
+    }
+
+    sessionStorage.removeItem("ledgerai_onboarding");
+    if (res.token) {
+      setToken(res.token);
+      await refreshDashboard(res.token);
+    } else {
+      await refreshDashboard();
+    }
+    setGoogleModalOpen(false);
+    if (isDemoFlow) {
+      navigate("/setup");
+    } else {
+      navigate(res.user?.role === "owner" ? "/owner" : "/staff");
+    }
+  };
+
+  const openDemoLogin = () => {
+    setDemoView(true);
+    setRoleChoice("staff");
+    setPhone("+91 98765 00001");
+    setOtpSent(false);
+    setOtpDigits(["", "", "", "", "", ""]);
+    setErrorMsg("");
+  };
+
+  const exitDemoLogin = () => {
+    setDemoView(false);
+    setPhone("");
+    setOtpSent(false);
+    setOtpDigits(["", "", "", "", "", ""]);
+    setErrorMsg("");
+  };
 
   const handleSendOtp = async () => {
     setErrorMsg("");
@@ -46,13 +103,11 @@ export const LoginScreen: React.FC = () => {
     }
     setBusy(true);
     try {
-      const res = await apiFetch<{ token: string }>("/api/auth/otp/verify", token, {
+      const res = await apiFetch<AuthVerifyResponse>("/api/auth/otp/verify", token, {
         method: "POST",
-        body: JSON.stringify({ phone, otp, role: roleChoice }),
+        body: JSON.stringify({ phone, otp, role: roleChoice, demo: demoView }),
       });
-      setToken(res.token);
-      await refreshDashboard();
-      navigate("/setup");
+      await completeAuth(res, demoView);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "OTP verification failed");
     } finally {
@@ -60,18 +115,20 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
-  const handleGoogleSignIn = async (selectedRole: "staff" | "owner", email: string) => {
+  const handleGoogleSignIn = async (
+    selectedRole: "staff" | "owner",
+    email: string,
+    name = "",
+    forceDemo = demoView
+  ) => {
     setErrorMsg("");
     setBusy(true);
     try {
-      const res = await apiFetch<{ token: string }>("/api/auth/google", token, {
+      const res = await apiFetch<AuthVerifyResponse>("/api/auth/google", token, {
         method: "POST",
-        body: JSON.stringify({ role: selectedRole, email }),
+        body: JSON.stringify({ role: selectedRole, email, name, demo: forceDemo }),
       });
-      setToken(res.token);
-      await refreshDashboard();
-      setGoogleModalOpen(false);
-      navigate("/setup");
+      await completeAuth(res, forceDemo);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Google Sign-In failed");
     } finally {
@@ -126,44 +183,51 @@ export const LoginScreen: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-label-md text-[#2E3A87] flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-lg">sms</span>
-                {dict.login.otpLabel}
+                {demoView ? "Demo Shop Login" : dict.login.otpLabel}
               </span>
               <span className="text-caption px-2.5 py-0.5 rounded-full bg-[#E8EBF7] text-[#2E3A87] font-semibold">
-                {otpSent ? "Enter OTP" : "Step 1"}
+                {otpSent ? "Enter OTP" : demoView ? "Demo" : "Sign In"}
               </span>
             </div>
 
-            {/* Choose Role */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleChoice("staff");
-                  setPhone("+91 98765 00001");
-                }}
-                className={`py-2.5 px-3 rounded-xl text-caption font-bold border transition-colors ${
-                  roleChoice === "staff"
-                    ? "bg-[#2E3A87] text-white border-[#2E3A87]"
-                    : "bg-[#F9F3EA] text-[#4A433B] border-[#DFD9D1]"
-                }`}
-              >
-                Counter Staff (Raju)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleChoice("owner");
-                  setPhone("+91 98765 43210");
-                }}
-                className={`py-2.5 px-3 rounded-xl text-caption font-bold border transition-colors ${
-                  roleChoice === "owner"
-                    ? "bg-[#C2410C] text-white border-[#C2410C]"
-                    : "bg-[#F9F3EA] text-[#4A433B] border-[#DFD9D1]"
-                }`}
-              >
-                Shop Owner (Suresh)
-              </button>
-            </div>
+            {demoView ? (
+              /* Classic Demo Role Switcher (Staff Raju / Owner Suresh) */
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoleChoice("staff");
+                    setPhone("+91 98765 00001");
+                  }}
+                  className={`py-2.5 px-3 rounded-xl text-caption font-bold border transition-colors ${
+                    roleChoice === "staff"
+                      ? "bg-[#2E3A87] text-white border-[#2E3A87]"
+                      : "bg-[#F9F3EA] text-[#4A433B] border-[#DFD9D1]"
+                  }`}
+                >
+                  Counter Staff (Raju)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRoleChoice("owner");
+                    setPhone("+91 98765 43210");
+                  }}
+                  className={`py-2.5 px-3 rounded-xl text-caption font-bold border transition-colors ${
+                    roleChoice === "owner"
+                      ? "bg-[#C2410C] text-white border-[#C2410C]"
+                      : "bg-[#F9F3EA] text-[#4A433B] border-[#DFD9D1]"
+                  }`}
+                >
+                  Shop Owner (Suresh)
+                </button>
+              </div>
+            ) : (
+              <p className="text-caption text-[#6B6257] leading-snug">
+                Sign in with your mobile number or Google. New owners can create their shop; staff
+                join automatically if added by their owner or with a shop code.
+              </p>
+            )}
 
             <div>
               <label className="block text-caption font-semibold text-[#4A433B] mb-1">
@@ -265,7 +329,35 @@ export const LoginScreen: React.FC = () => {
           </section>
         </div>
 
-        <footer className="text-center pt-4">
+        <footer className="text-center pt-5 space-y-3">
+          {demoView ? (
+            <button
+              type="button"
+              onClick={exitDemoLogin}
+              className="w-full py-3 px-4 rounded-xl bg-white border border-[#C8BFB3] text-[#2E3A87] text-label-md font-bold flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+              <span>Back to Real Account Sign In</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openDemoLogin}
+              className="w-full py-3 px-4 rounded-xl bg-[#E8EBF7] border border-[#6C7AC9]/50 text-[#2E3A87] text-label-md font-bold flex items-center justify-between shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-left">
+                <span className="material-symbols-outlined text-[20px]">play_circle</span>
+                <div className="leading-tight">
+                  <span className="block text-caption font-bold">Try Demo Shop</span>
+                  <span className="block text-[11px] font-medium text-[#4A433B]">
+                    Open Sri Lakshmi Traders (Raju / Suresh)
+                  </span>
+                </div>
+              </div>
+              <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </button>
+          )}
+
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F9F3EA] border border-[#DFD9D1]">
             <span className="material-symbols-outlined material-symbols-filled text-[#2E3A87] text-sm">
               lock
@@ -280,7 +372,9 @@ export const LoginScreen: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-[#1F1B18]/60 flex items-center justify-center p-4">
           <div className="bg-[#F9F3EA] rounded-2xl p-5 w-full max-w-sm border border-[#DFD9D1] shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-headline-md font-bold text-[#2E3A87]">Choose Google Account</h2>
+              <h2 className="text-headline-md font-bold text-[#2E3A87]">
+                {demoView ? "Choose Demo Google Account" : "Sign in with Google"}
+              </h2>
               <button
                 type="button"
                 onClick={() => setGoogleModalOpen(false)}
@@ -289,52 +383,78 @@ export const LoginScreen: React.FC = () => {
                 ✕
               </button>
             </div>
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() =>
-                  void handleGoogleSignIn("owner", "owner@srilakshmitraders.example")
-                }
-                className="w-full p-3 rounded-xl bg-[#FDE8D7] border border-[#C2410C] text-left"
-              >
-                <p className="text-label-md font-bold text-[#9A3412]">
-                  Suresh (Shop Owner)
-                </p>
-                <p className="text-caption text-[#7C2D12]">owner@srilakshmitraders.example</p>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void handleGoogleSignIn("staff", "staff@srilakshmitraders.example")
-                }
-                className="w-full p-3 rounded-xl bg-[#E8EBF7] border border-[#6C7AC9] text-left"
-              >
-                <p className="text-label-md font-bold text-[#2E3A87]">
-                  Raju (Counter Staff)
-                </p>
-                <p className="text-caption text-[#2E3A87]">staff@srilakshmitraders.example</p>
-              </button>
-            </div>
-            <div>
-              <label className="block text-caption font-semibold text-[#6B6257] mb-1">
-                Or enter email
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  value={googleEmail}
-                  onChange={(e) => setGoogleEmail(e.target.value)}
-                  className="flex-1 h-10 px-3 rounded-lg border border-[#C8BFB3] text-caption"
-                />
+
+            {demoView ? (
+              <div className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => void handleGoogleSignIn(roleChoice, googleEmail)}
-                  className="px-4 h-10 rounded-lg bg-[#2E3A87] text-white text-caption font-bold"
+                  onClick={() =>
+                    void handleGoogleSignIn(
+                      "owner",
+                      "owner@srilakshmitraders.example",
+                      "Suresh",
+                      true
+                    )
+                  }
+                  className="w-full p-3 rounded-xl bg-[#FDE8D7] border border-[#C2410C] text-left"
                 >
-                  Sign In
+                  <p className="text-label-md font-bold text-[#9A3412]">Suresh (Shop Owner)</p>
+                  <p className="text-caption text-[#7C2D12]">owner@srilakshmitraders.example</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleGoogleSignIn(
+                      "staff",
+                      "staff@srilakshmitraders.example",
+                      "Raju",
+                      true
+                    )
+                  }
+                  className="w-full p-3 rounded-xl bg-[#E8EBF7] border border-[#6C7AC9] text-left"
+                >
+                  <p className="text-label-md font-bold text-[#2E3A87]">Raju (Counter Staff)</p>
+                  <p className="text-caption text-[#2E3A87]">staff@srilakshmitraders.example</p>
                 </button>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-caption font-semibold text-[#6B6257] mb-1">
+                    Your Name (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={googleName}
+                    onChange={(e) => setGoogleName(e.target.value)}
+                    placeholder="e.g. Mukul"
+                    className="w-full h-11 px-3 rounded-lg border border-[#C8BFB3] bg-white text-body-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-caption font-semibold text-[#6B6257] mb-1">
+                    Google Email
+                  </label>
+                  <input
+                    type="email"
+                    value={googleEmail}
+                    onChange={(e) => setGoogleEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full h-11 px-3 rounded-lg border border-[#C8BFB3] bg-white text-body-md"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={busy || !googleEmail.trim()}
+                  onClick={() =>
+                    void handleGoogleSignIn("owner", googleEmail, googleName, false)
+                  }
+                  className="w-full h-11 rounded-xl bg-[#2E3A87] text-white text-label-md font-bold disabled:opacity-60"
+                >
+                  Continue
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

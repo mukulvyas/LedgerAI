@@ -4,6 +4,9 @@ export interface ApiUser {
   role: "owner" | "staff";
   language: string;
   shop_id: string;
+  phone?: string;
+  email?: string;
+  is_active?: boolean;
 }
 
 export interface ApiShop {
@@ -13,6 +16,7 @@ export interface ApiShop {
   gstin: string;
   owner_phone: string;
   default_language: string;
+  invite_code?: string;
 }
 
 export interface PartyRecord {

@@ -7,12 +7,36 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from ledgerai.agents.backoffice import generate_owner_daily_digest
 from ledgerai.api.deps import AppContainer, get_container, get_current_actor
-from ledgerai.auth.firebase import AuthenticatedActor, require_owner
+from ledgerai.auth.firebase import (
+    AuthenticatedActor,
+    decode_firebase_id_token,
+    require_owner,
+    resolve_firebase_user,
+)
 from ledgerai.config import APP_NAME, SUPPORTED_LANGUAGES, TAGLINE
-from ledgerai.domain.models import ApprovalStatus, Item, Party, Role, TransactionType, new_id
+from ledgerai.domain.models import (
+    ApprovalStatus,
+    Item,
+    Party,
+    PolicyStatus,
+    ProposalLineInput,
+    Role,
+    Shop,
+    TransactionType,
+    User,
+    generate_invite_code,
+    new_id,
+    normalize_phone,
+)
 from ledgerai.domain.money import paise_to_rupees_str
-from ledgerai.guardrails.tokens import issue_confirm_token
+from ledgerai.guardrails.tokens import (
+    TokenValidationError,
+    issue_confirm_token,
+    issue_onboarding_token,
+    verify_onboarding_token,
+)
 from ledgerai.integrations.invoice_pdf import generate_party_statement_pdf
 
 router = APIRouter(prefix="/api", tags=["ledgerai"])
@@ -28,15 +52,46 @@ class OtpSendRequest(BaseModel):
 
 
 class OtpVerifyRequest(BaseModel):
-    phone: str
+    phone: str = ""
     otp: str
     role: str = "staff"
+    demo: bool = False
 
 
 class GoogleAuthRequest(BaseModel):
     email: str = ""
     name: str = ""
     role: str = "owner"
+    demo: bool = False
+
+
+class FirebaseSessionRequest(BaseModel):
+    id_token: str
+
+
+class CreateShopOnboardingRequest(BaseModel):
+    onboarding_token: str
+    owner_name: str
+    owner_phone: str = ""
+    shop_name: str
+    shop_address: str = ""
+    gstin: str = ""
+    language: str = "en"
+    seed_sample_items: bool = True
+
+
+class JoinShopOnboardingRequest(BaseModel):
+    onboarding_token: str
+    invite_code: str
+    name: str
+    phone: str = ""
+    language: str = "en"
+
+
+class AddStaffRequest(BaseModel):
+    name: str
+    phone: str = ""
+    email: str = ""
 
 
 class UpdateShopRequest(BaseModel):
@@ -74,6 +129,26 @@ class PaymentRequest(BaseModel):
     session_id: str = "ui_payment"
 
 
+class ManualEntryLineRequest(BaseModel):
+    sku: str
+    qty: Decimal = Field(gt=0)
+    unit: str | None = None
+    override_price_paise: int | None = Field(default=None, gt=0)
+
+
+class ManualLedgerEntryRequest(BaseModel):
+    party_id: str | None = None
+    new_party_name: str = ""
+    new_party_phone: str = ""
+    whatsapp_phone: str = ""
+    txn_type: str = "credit_sale"
+    lines: list[ManualEntryLineRequest] = Field(default_factory=list)
+    payment_amount_paise: int | None = Field(default=None, gt=0)
+    send_whatsapp: bool = False
+    replaces_entry_id: str | None = None
+    session_id: str = "ui_manual"
+
+
 class ReverseRequest(BaseModel):
     reason: str = "User clicked Undo"
     session_id: str = "ui_undo"
@@ -101,6 +176,13 @@ class StatementShareRequest(BaseModel):
     language: str = "en"
     include_voice_summary: bool = True
     note: str = ""
+
+
+class InvoiceSendRequest(BaseModel):
+    phone: str = ""
+    language: str = ""
+    caption: str = ""
+    force_resend: bool = True
 
 
 @router.get("/me")
@@ -164,11 +246,45 @@ async def verify_login_otp(
         )
     if body.otp.strip() != "628491":
         raise HTTPException(status_code=401, detail="Invalid OTP code. Use 628491 for demo.")
-    uid = "user_owner_suresh" if body.role == "owner" else "user_staff_raju"
-    user = await container.repo.get_user(uid)
-    if user is None:
-        raise HTTPException(status_code=404, detail="Demo user not seeded")
-    return {"token": f"mock:{uid}", "user": user.model_dump(mode="json")}
+
+    if body.demo:
+        uid = "user_owner_suresh" if body.role == "owner" else "user_staff_raju"
+        user = await container.repo.get_user(uid)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Demo user not seeded")
+        return {
+            "needs_onboarding": False,
+            "token": f"mock:{uid}",
+            "user": user.model_dump(mode="json"),
+        }
+
+    norm_phone = normalize_phone(body.phone)
+    digits = "".join(ch for ch in norm_phone if ch.isdigit())
+    if len(digits) < 10:
+        raise HTTPException(status_code=400, detail="Enter a valid 10-digit mobile number")
+
+    existing = await container.repo.find_user_by_phone(norm_phone)
+    if existing is not None:
+        if not existing.is_active:
+            raise HTTPException(
+                status_code=403,
+                detail="Your access was removed by the shop owner.",
+            )
+        return {
+            "needs_onboarding": False,
+            "token": f"mock:{existing.user_id}",
+            "user": existing.model_dump(mode="json"),
+        }
+
+    ob_tok = issue_onboarding_token(
+        secret=container.settings.confirm_token_secret,
+        phone=norm_phone,
+    )
+    return {
+        "needs_onboarding": True,
+        "onboarding_token": ob_tok,
+        "identity": {"phone": norm_phone, "email": "", "name": ""},
+    }
 
 
 @router.post("/auth/google")
@@ -180,11 +296,354 @@ async def google_login(
         raise HTTPException(
             status_code=400, detail="Use Firebase Google Auth popup in firebase mode"
         )
-    uid = "user_owner_suresh" if body.role == "owner" else "user_staff_raju"
-    user = await container.repo.get_user(uid)
-    if user is None:
-        raise HTTPException(status_code=404, detail="Demo user not seeded")
-    return {"token": f"mock:{uid}", "user": user.model_dump(mode="json")}
+    if body.demo:
+        uid = "user_owner_suresh" if body.role == "owner" else "user_staff_raju"
+        user = await container.repo.get_user(uid)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Demo user not seeded")
+        return {
+            "needs_onboarding": False,
+            "token": f"mock:{uid}",
+            "user": user.model_dump(mode="json"),
+        }
+
+    clean_email = body.email.strip().lower()
+    if not clean_email or "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+
+    existing = await container.repo.find_user_by_email(clean_email)
+    if existing is not None:
+        if not existing.is_active:
+            raise HTTPException(
+                status_code=403,
+                detail="Your access was removed by the shop owner.",
+            )
+        return {
+            "needs_onboarding": False,
+            "token": f"mock:{existing.user_id}",
+            "user": existing.model_dump(mode="json"),
+        }
+
+    inferred_name = body.name.strip() or clean_email.split("@", 1)[0].replace(".", " ").title()
+    ob_tok = issue_onboarding_token(
+        secret=container.settings.confirm_token_secret,
+        email=clean_email,
+        name=inferred_name,
+    )
+    return {
+        "needs_onboarding": True,
+        "onboarding_token": ob_tok,
+        "identity": {"phone": "", "email": clean_email, "name": inferred_name},
+    }
+
+
+@router.post("/auth/firebase/session")
+async def firebase_session_login(
+    body: FirebaseSessionRequest,
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """Exchange a Firebase ID token for either an active user or a signed onboarding token."""
+    if container.settings.auth_mode != "firebase":
+        raise HTTPException(status_code=400, detail="Firebase session endpoint requires AUTH_MODE=firebase")
+    decoded = decode_firebase_id_token(body.id_token, container.settings)
+    user = await resolve_firebase_user(decoded=decoded, repo=container.repo)
+    if user is not None:
+        if not user.is_active:
+            raise HTTPException(
+                status_code=403,
+                detail="Your access was removed by the shop owner.",
+            )
+        return {"needs_onboarding": False, "user": user.model_dump(mode="json")}
+
+    ob_tok = issue_onboarding_token(
+        secret=container.settings.confirm_token_secret,
+        uid=str(decoded.get("uid", "")),
+        phone=normalize_phone(str(decoded.get("phone_number", ""))),
+        email=str(decoded.get("email", "")).strip().lower(),
+        name=str(decoded.get("name", "")).strip(),
+    )
+    return {
+        "needs_onboarding": True,
+        "onboarding_token": ob_tok,
+        "identity": {
+            "phone": normalize_phone(str(decoded.get("phone_number", ""))),
+            "email": str(decoded.get("email", "")).strip().lower(),
+            "name": str(decoded.get("name", "")).strip(),
+        },
+    }
+
+
+@router.post("/onboarding/create-shop", status_code=status.HTTP_201_CREATED)
+async def onboarding_create_shop(
+    body: CreateShopOnboardingRequest,
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """Create a brand-new shop and make the verified user its Shop Owner."""
+    try:
+        claims = verify_onboarding_token(
+            token=body.onboarding_token,
+            secret=container.settings.confirm_token_secret,
+        )
+    except TokenValidationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+    owner_name = body.owner_name.strip() or claims.name
+    shop_name = body.shop_name.strip()
+    if not owner_name or not shop_name:
+        raise HTTPException(status_code=400, detail="Owner name and shop name are required.")
+
+    phone = normalize_phone(body.owner_phone) or claims.phone
+    if phone:
+        existing_phone = await container.repo.find_user_by_phone(phone)
+        if existing_phone is not None:
+            raise HTTPException(status_code=409, detail="This mobile number is already registered.")
+    if claims.email:
+        existing_email = await container.repo.find_user_by_email(claims.email)
+        if existing_email is not None:
+            raise HTTPException(status_code=409, detail="This email is already registered.")
+
+    shop_id = new_id("shop")
+    owner_id = claims.uid or new_id("usr")
+    shop = Shop(
+        shop_id=shop_id,
+        name=shop_name,
+        address=body.shop_address.strip(),
+        gstin=body.gstin.strip().upper(),
+        owner_user_id=owner_id,
+        owner_phone=phone,
+        default_language=body.language or "en",
+        invite_code=generate_invite_code(),
+    )
+    owner = User(
+        user_id=owner_id,
+        shop_id=shop_id,
+        name=owner_name,
+        phone=phone,
+        email=claims.email,
+        role=Role.OWNER,
+        language=body.language or "en",
+        is_active=True,
+    )
+    await container.repo.upsert_shop(shop)
+    await container.repo.upsert_user(owner)
+
+    if body.seed_sample_items:
+        starter_items = [
+            Item(
+                sku="RICE_SONA_1KG",
+                shop_id=shop_id,
+                name="Sona Masoori Rice",
+                aliases=["chawal", "rice", "arisi", "bhat"],
+                unit="kg",
+                price_paise=6_200,
+                stock_qty=Decimal("100"),
+                reorder_level=Decimal("20"),
+                reorder_qty=Decimal("50"),
+                hsn="1006",
+            ),
+            Item(
+                sku="DAL_TOOR",
+                shop_id=shop_id,
+                name="Toor Dal",
+                aliases=["dal", "toor", "tuvar", "pappu"],
+                unit="kg",
+                price_paise=13_500,
+                stock_qty=Decimal("45"),
+                reorder_level=Decimal("10"),
+                reorder_qty=Decimal("25"),
+                hsn="0713",
+            ),
+            Item(
+                sku="SUGAR_M30",
+                shop_id=shop_id,
+                name="Sugar (M30)",
+                aliases=["chini", "sugar", "sakkar", "sakkare"],
+                unit="kg",
+                price_paise=4_400,
+                stock_qty=Decimal("50"),
+                reorder_level=Decimal("15"),
+                reorder_qty=Decimal("40"),
+                gst_rate_bps=500,
+                hsn="1701",
+            ),
+            Item(
+                sku="OIL_SUNFLOWER",
+                shop_id=shop_id,
+                name="Sunflower Oil",
+                aliases=["oil", "tel", "ennai", "yenne"],
+                unit="litre",
+                price_paise=18_000,
+                stock_qty=Decimal("30"),
+                reorder_level=Decimal("8"),
+                reorder_qty=Decimal("20"),
+                hsn="1512",
+            ),
+        ]
+        for item in starter_items:
+            await container.repo.upsert_item(item)
+
+    return {
+        "token": f"mock:{owner.user_id}" if container.settings.auth_mode == "mock" else "",
+        "user": owner.model_dump(mode="json"),
+        "shop": shop.model_dump(mode="json"),
+    }
+
+
+@router.post("/onboarding/join-shop", status_code=status.HTTP_201_CREATED)
+async def onboarding_join_shop(
+    body: JoinShopOnboardingRequest,
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """Join an existing shop as Counter Staff using the Owner's invite code."""
+    try:
+        claims = verify_onboarding_token(
+            token=body.onboarding_token,
+            secret=container.settings.confirm_token_secret,
+        )
+    except TokenValidationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+    staff_name = body.name.strip() or claims.name
+    if not staff_name:
+        raise HTTPException(status_code=400, detail="Enter your name.")
+
+    shop = await container.repo.get_shop_by_invite_code(body.invite_code)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop invite code not found. Check with your shop owner.")
+
+    phone = normalize_phone(body.phone) or claims.phone
+    if phone:
+        existing_phone = await container.repo.find_user_by_phone(phone)
+        if existing_phone is not None and existing_phone.shop_id != shop.shop_id and existing_phone.is_active:
+            raise HTTPException(status_code=409, detail="This mobile number is already registered with another shop.")
+    if claims.email:
+        existing_email = await container.repo.find_user_by_email(claims.email)
+        if existing_email is not None and existing_email.shop_id != shop.shop_id and existing_email.is_active:
+            raise HTTPException(status_code=409, detail="This email is already registered with another shop.")
+
+    staff = User(
+        user_id=claims.uid or new_id("usr"),
+        shop_id=shop.shop_id,
+        name=staff_name,
+        phone=phone,
+        email=claims.email,
+        role=Role.STAFF,
+        language=body.language or shop.default_language,
+        is_active=True,
+    )
+    await container.repo.upsert_user(staff)
+    return {
+        "token": f"mock:{staff.user_id}" if container.settings.auth_mode == "mock" else "",
+        "user": staff.model_dump(mode="json"),
+        "shop": shop.model_dump(mode="json"),
+    }
+
+
+@router.get("/shop/staff")
+async def list_shop_staff(
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    require_owner(actor)
+    shop = await container.repo.get_shop(actor.shop_id)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    users = await container.repo.list_shop_users(actor.shop_id)
+    active_users = [u for u in users if u.is_active]
+    return {
+        "invite_code": shop.invite_code,
+        "members": [u.model_dump(mode="json") for u in active_users],
+    }
+
+
+@router.post("/shop/staff", status_code=status.HTTP_201_CREATED)
+async def add_shop_staff(
+    body: AddStaffRequest,
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    require_owner(actor)
+    name = body.name.strip()
+    phone = normalize_phone(body.phone)
+    email = body.email.strip().lower()
+    if not name:
+        raise HTTPException(status_code=400, detail="Staff member name is required.")
+    if not phone and not email:
+        raise HTTPException(status_code=400, detail="Enter either a mobile number or email for this staff member.")
+
+    reactivate_user: User | None = None
+    if phone:
+        found = await container.repo.find_user_by_phone(phone)
+        if found is not None:
+            if found.shop_id != actor.shop_id and found.is_active:
+                raise HTTPException(status_code=409, detail="This mobile number belongs to another shop.")
+            if found.shop_id == actor.shop_id:
+                reactivate_user = found
+    if email:
+        found_email = await container.repo.find_user_by_email(email)
+        if found_email is not None:
+            if found_email.shop_id != actor.shop_id and found_email.is_active:
+                raise HTTPException(status_code=409, detail="This email belongs to another shop.")
+            if found_email.shop_id == actor.shop_id:
+                reactivate_user = found_email
+
+    if reactivate_user is not None:
+        if reactivate_user.role == Role.OWNER:
+            raise HTTPException(status_code=400, detail="This contact belongs to the shop owner.")
+        reactivate_user.name = name
+        if phone:
+            reactivate_user.phone = phone
+        if email:
+            reactivate_user.email = email
+        reactivate_user.is_active = True
+        await container.repo.upsert_user(reactivate_user)
+        return {"member": reactivate_user.model_dump(mode="json")}
+
+    staff = User(
+        user_id=new_id("usr"),
+        shop_id=actor.shop_id,
+        name=name,
+        phone=phone,
+        email=email,
+        role=Role.STAFF,
+        language=actor.language or "en",
+        is_active=True,
+    )
+    await container.repo.upsert_user(staff)
+    return {"member": staff.model_dump(mode="json")}
+
+
+@router.delete("/shop/staff/{user_id}")
+async def remove_shop_staff(
+    user_id: str,
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    require_owner(actor)
+    if user_id == actor.user_id:
+        raise HTTPException(status_code=400, detail="Cannot remove yourself as shop owner.")
+    member = await container.repo.get_user(user_id)
+    if member is None or member.shop_id != actor.shop_id:
+        raise HTTPException(status_code=404, detail="Staff member not found")
+    if member.role == Role.OWNER:
+        raise HTTPException(status_code=400, detail="Cannot remove another shop owner.")
+    member.is_active = False
+    await container.repo.upsert_user(member)
+    return {"removed": True, "user_id": user_id}
+
+
+@router.post("/shop/invite-code/rotate")
+async def rotate_shop_invite_code(
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    require_owner(actor)
+    shop = await container.repo.get_shop(actor.shop_id)
+    if shop is None:
+        raise HTTPException(status_code=404, detail="Shop not found")
+    shop.invite_code = generate_invite_code()
+    await container.repo.upsert_shop(shop)
+    return {"invite_code": shop.invite_code}
 
 
 @router.patch("/shop")
@@ -193,6 +652,7 @@ async def update_shop_profile(
     actor: AuthenticatedActor = Depends(get_current_actor),
     container: AppContainer = Depends(get_container),
 ) -> dict[str, Any]:
+    require_owner(actor)
     shop = await container.repo.get_shop(actor.shop_id)
     if shop is None:
         raise HTTPException(status_code=404, detail="Shop not found")
@@ -511,6 +971,135 @@ async def record_payment(
     return committed.model_dump(mode="json")
 
 
+@router.post("/ledger/manual", status_code=status.HTTP_201_CREATED)
+async def create_manual_ledger_entry(
+    body: ManualLedgerEntryRequest,
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """Create a manual sale, credit (udhaar), or payment entry with optional WhatsApp number."""
+    target_party_id = (body.party_id or "").strip()
+    optional_phone = (body.whatsapp_phone or body.new_party_phone or "").strip()
+
+    if target_party_id:
+        party = await container.repo.get_party(actor.shop_id, target_party_id)
+        if party is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+        if optional_phone and optional_phone != party.phone:
+            party.phone = optional_phone
+            await container.repo.upsert_party(party)
+        target_phone = party.phone
+    elif body.new_party_name.strip():
+        created = await container.runtime.create_party(
+            name=body.new_party_name,
+            phone=optional_phone,
+            shop_id=actor.shop_id,
+            actor_user_id=actor.user_id,
+            language=actor.language,
+            session_id=body.session_id,
+        )
+        target_party_id = created.party_id
+        target_phone = created.phone
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a customer or enter a new customer name.",
+        )
+
+    try:
+        txn_type = TransactionType(body.txn_type.strip().lower())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid transaction type '{body.txn_type}'",
+        ) from exc
+
+    if txn_type == TransactionType.PAYMENT_RECEIVED:
+        if not body.payment_amount_paise or body.payment_amount_paise <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Enter a payment amount greater than zero.",
+            )
+    elif not body.lines:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Add at least one item.",
+        )
+
+    line_inputs = [
+        ProposalLineInput(
+            sku=ln.sku,
+            qty=ln.qty,
+            unit=ln.unit,
+            override_price_paise=ln.override_price_paise,
+        )
+        for ln in body.lines
+    ]
+
+    try:
+        prop = await container.runtime.propose_transaction(
+            party_id=target_party_id,
+            lines=line_inputs,
+            txn_type=txn_type,
+            shop_id=actor.shop_id,
+            actor_user_id=actor.user_id,
+            session_id=body.session_id,
+            language=actor.language,
+            payment_amount_paise=body.payment_amount_paise,
+            allow_duplicate_override=True,
+            replaces_entry_id=body.replaces_entry_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    if prop.policy_status in {
+        PolicyStatus.BLOCKED_OUT_OF_STOCK.value,
+        PolicyStatus.BLOCKED_DUPLICATE.value,
+        PolicyStatus.INVALID.value,
+    }:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=prop.policy_reason)
+
+    if prop.requires_owner_approval:
+        approval = await container.runtime.request_owner_approval(
+            proposal_id=prop.proposal_id,
+            reason=prop.policy_reason,
+            shop_id=actor.shop_id,
+            actor_user_id=actor.user_id,
+            session_id=body.session_id,
+        )
+        return {
+            "status": "needs_owner_approval",
+            "proposal": prop.model_dump(mode="json"),
+            "approval": approval.model_dump(mode="json"),
+        }
+
+    confirm_tok, _ = issue_confirm_token(
+        secret=container.settings.confirm_token_secret,
+        shop_id=actor.shop_id,
+        proposal_id=prop.proposal_id,
+        payload_hash=prop.payload_hash,
+        session_id=body.session_id,
+        ttl_seconds=container.settings.confirm_token_ttl_seconds,
+    )
+    committed = await container.runtime.commit_transaction(
+        proposal_id=prop.proposal_id,
+        confirm_token=confirm_tok,
+        shop_id=actor.shop_id,
+        actor_user_id=actor.user_id,
+        session_id=body.session_id,
+        auto_send_invoice=bool(body.send_whatsapp and target_phone),
+    )
+    return {
+        "status": "committed",
+        "entry": committed.model_dump(mode="json"),
+        "party_id": target_party_id,
+    }
+
+
 @router.post("/ledger/{entry_id}/reverse")
 async def reverse_ledger_entry(
     entry_id: str,
@@ -533,6 +1122,41 @@ async def reverse_ledger_entry(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/owner/digest")
+async def get_owner_daily_digest(
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    require_owner(actor)
+    shop = await container.repo.get_shop(actor.shop_id)
+    parties = await container.repo.list_parties(actor.shop_id)
+    items = await container.repo.list_items(actor.shop_id)
+    approvals = await container.repo.list_approvals(actor.shop_id)
+    po_drafts = await container.repo.list_po_drafts(actor.shop_id)
+
+    due_parties = sorted(
+        [p for p in parties if p.outstanding_paise > 0],
+        key=lambda p: -p.outstanding_paise,
+    )
+    total_due = sum(p.outstanding_paise for p in due_parties)
+    low_names = [i.name for i in items if i.stock_qty <= i.reorder_level]
+    pending_total = sum(1 for a in approvals if a.status == ApprovalStatus.PENDING) + sum(
+        1 for p in po_drafts if p.status == "draft_pending_owner_approval"
+    )
+    digest = await generate_owner_daily_digest(
+        shop_name=shop.name if shop else APP_NAME,
+        total_due_paise=total_due,
+        due_customers_count=len(due_parties),
+        top_debtor_name=due_parties[0].name if due_parties else None,
+        top_debtor_due_paise=due_parties[0].outstanding_paise if due_parties else 0,
+        low_stock_names=low_names,
+        pending_approvals_count=pending_total,
+        language=actor.language,
+        settings=container.settings,
+    )
+    return digest.model_dump(mode="json")
 
 
 @router.get("/approvals")
@@ -615,6 +1239,37 @@ async def get_invoice_for_entry(
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
     return {"invoice": inv.model_dump(mode="json")}
+
+
+@router.post("/invoices/{entry_id}/send")
+async def send_invoice_for_entry(
+    entry_id: str,
+    body: InvoiceSendRequest,
+    actor: AuthenticatedActor = Depends(get_current_actor),
+    container: AppContainer = Depends(get_container),
+) -> dict[str, Any]:
+    """Generate/upgrade and send a transaction's GST invoice PDF via WhatsApp."""
+    try:
+        res = await container.runtime.send_invoice(
+            txn_id=entry_id,
+            channel="whatsapp",
+            shop_id=actor.shop_id,
+            actor_user_id=actor.user_id,
+            session_id="ui_invoice_send",
+            caption_override=body.caption.strip() or None,
+            force_resend=body.force_resend,
+            phone_override=body.phone.strip() or None,
+            language_override=body.language.strip() or None,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"WhatsApp invoice delivery failed: {exc}") from exc
+    inv = await container.repo.get_invoice(actor.shop_id, res.invoice_id)
+    return {
+        "result": res.model_dump(mode="json"),
+        "invoice": inv.model_dump(mode="json") if inv else None,
+    }
 
 
 @router.get("/invoices/{invoice_id}/pdf")

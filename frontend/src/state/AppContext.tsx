@@ -32,6 +32,7 @@ export interface ProposalView {
   policy_reason: string;
   readback_text: string;
   requires_owner_approval: boolean;
+  replaces_entry_id?: string | null;
 }
 
 export interface CommittedView {
@@ -106,6 +107,7 @@ interface AppContextValue {
   stopVoiceSession: () => Promise<void>;
   sendVoiceText: (text: string) => void;
   confirmActiveProposal: () => void;
+  cancelActiveProposal: () => void;
   selectDisambiguatedParty: (partyId: string, name: string) => void;
   clearVoiceResult: () => void;
   devModeOpen: boolean;
@@ -122,7 +124,9 @@ const AppContext = createContext<AppContextValue | null>(null);
 const SPEECH_LANG_MAP: Record<string, string> = {
   en: "en-IN",
   hi: "hi-IN",
+  hinglish: "hi-IN",
   ta: "ta-IN",
+  tanglish: "ta-IN",
   te: "te-IN",
   kn: "kn-IN",
   mr: "mr-IN",
@@ -183,6 +187,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const playerRef = useRef<Pcm24Player | null>(null);
   const speechRecRef = useRef<SpeechRecInstance | null>(null);
   const voiceModeRef = useRef<string>("disconnected");
+  const isListeningRef = useRef<boolean>(false);
   const isSpeakingRef = useRef<boolean>(false);
   const hasUserSpokenRef = useRef<boolean>(false);
 
@@ -284,6 +289,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [language]
   );
 
+  const startSpeechRecognition = useCallback(
+    (ws: VoiceWsClient | null) => {
+      if (!ws || voiceModeRef.current === "gemini_live") return;
+      const win = window as unknown as {
+        SpeechRecognition?: new () => SpeechRecInstance;
+        webkitSpeechRecognition?: new () => SpeechRecInstance;
+      };
+      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+      try {
+        speechRecRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.lang = SPEECH_LANG_MAP[language] || "en-IN";
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.onresult = (ev) => {
+          if (isSpeakingRef.current || voiceModeRef.current === "gemini_live") return;
+          const last = ev.results[ev.results.length - 1];
+          const text = last?.[0]?.transcript?.trim() || "";
+          if (!text) return;
+          setLiveTranscript(text);
+          if (last.isFinal) {
+            hasUserSpokenRef.current = true;
+            ws.sendJson({ type: "text", text });
+          }
+        };
+        rec.onend = () => {
+          if (isListeningRef.current && voiceModeRef.current === "local_voice") {
+            try {
+              rec.start();
+            } catch {
+              // ignore restart error if already active
+            }
+          }
+        };
+        rec.onerror = () => {
+          // Non-fatal: user can still type or tap voice chips
+        };
+        rec.start();
+        speechRecRef.current = rec;
+      } catch {
+        // Browser blocked SpeechRecognition
+      }
+    },
+    [language]
+  );
+
   const handleWsEvent = useCallback(
     (ev: VoiceWsEvent) => {
       switch (ev.type) {
@@ -293,6 +349,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           voiceModeRef.current = mode;
           setVoiceMode(mode);
           setWsError(null);
+          if (mode === "gemini_live") {
+            // Gemini Live uses native 16 kHz audio streaming; stop duplicate browser SpeechRecognition
+            try {
+              speechRecRef.current?.stop();
+            } catch {
+              // ignore
+            }
+            speechRecRef.current = null;
+          } else {
+            startSpeechRecognition(wsRef.current);
+          }
           break;
         }
         case "error":
@@ -329,13 +396,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setLowConfidenceMsg(String(ev.message || "Please repeat clearly."));
           break;
         case "disambiguation":
+          setLastCommitted(null);
+          setActiveProposal(null);
           setDisambiguationCandidates(
             (ev.candidates as Array<{ party_id: string; name: string; outstanding_paise: number }>) || []
           );
           break;
         case "proposal":
+          setLastCommitted(null);
           setDisambiguationCandidates([]);
           setActiveProposal(ev.proposal as ProposalView);
+          break;
+        case "proposal_cancelled":
+          setActiveProposal(null);
+          setDisambiguationCandidates([]);
+          setWaitingApproval(null);
           break;
         case "waiting_approval":
           setWaitingApproval(ev.approval as ApprovalItem);
@@ -354,49 +429,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setActiveProposal(null);
           void refreshDashboard();
           break;
+        case "reversed":
+          setActiveProposal(null);
+          setLastCommitted(null);
+          setDisambiguationCandidates([]);
+          void refreshDashboard();
+          break;
         case "timeline":
           setTimelineEvents((ev.events as SessionEventItem[]) || []);
           break;
       }
     },
-    [refreshDashboard, speakOutLocal]
-  );
-
-  const startSpeechRecognition = useCallback(
-    (ws: VoiceWsClient) => {
-      const win = window as unknown as {
-        SpeechRecognition?: new () => SpeechRecInstance;
-        webkitSpeechRecognition?: new () => SpeechRecInstance;
-      };
-      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-      if (!SpeechRec) return;
-      try {
-        const rec = new SpeechRec();
-        rec.lang = SPEECH_LANG_MAP[language] || "en-IN";
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.onresult = (ev) => {
-          // Ignore browser mic pickup while assistant TTS is playing on speaker
-          if (isSpeakingRef.current) return;
-          const last = ev.results[ev.results.length - 1];
-          const text = last?.[0]?.transcript?.trim() || "";
-          if (!text) return;
-          setLiveTranscript(text);
-          if (last.isFinal) {
-            hasUserSpokenRef.current = true;
-            ws.sendJson({ type: "text", text });
-          }
-        };
-        rec.onerror = () => {
-          // Non-fatal: user can still type or tap voice chips
-        };
-        rec.start();
-        speechRecRef.current = rec;
-      } catch {
-        // Browser blocked SpeechRecognition
-      }
-    },
-    [language]
+    [refreshDashboard, speakOutLocal, startSpeechRecognition]
   );
 
   const startVoiceSession = useCallback(async () => {
@@ -429,16 +473,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       onEvent: handleWsEvent,
       onClose: () => {
+        isListeningRef.current = false;
         setIsListening(false);
         setVoiceMode("disconnected");
         voiceModeRef.current = "disconnected";
       },
       onError: () => {
+        isListeningRef.current = false;
         setWsError("Could not connect to voice server on port 8000.");
         setVoiceMode("disconnected");
         voiceModeRef.current = "disconnected";
       },
     });
+    isListeningRef.current = true;
     setIsListening(true);
 
     try {
@@ -446,10 +493,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // Mic permission denied or unavailable; text + SpeechRecognition fallback remain active
     }
-    startSpeechRecognition(ws);
-  }, [handleWsEvent, language, startSpeechRecognition, token]);
+  }, [handleWsEvent, language, token]);
 
   const stopVoiceSession = useCallback(async () => {
+    isListeningRef.current = false;
     isSpeakingRef.current = false;
     hasUserSpokenRef.current = false;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -469,14 +516,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const sendVoiceText = useCallback((text: string) => {
     hasUserSpokenRef.current = true;
+    isSpeakingRef.current = false;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    playerRef.current?.flush();
     setLiveTranscript(text);
     wsRef.current?.sendJson({ type: "text", text });
   }, []);
 
   const confirmActiveProposal = useCallback(() => {
     if (!activeProposal) return;
+    isSpeakingRef.current = false;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     wsRef.current?.sendJson({ type: "ui_confirm", proposal_id: activeProposal.proposal_id });
   }, [activeProposal]);
+
+  const cancelActiveProposal = useCallback(() => {
+    isSpeakingRef.current = false;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    playerRef.current?.flush();
+    setActiveProposal(null);
+    setDisambiguationCandidates([]);
+    setWaitingApproval(null);
+    wsRef.current?.sendJson({ type: "ui_cancel" });
+  }, []);
 
   const selectDisambiguatedParty = useCallback((partyId: string, name: string) => {
     setDisambiguationCandidates([]);
@@ -614,6 +676,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         stopVoiceSession,
         sendVoiceText,
         confirmActiveProposal,
+        cancelActiveProposal,
         selectDisambiguatedParty,
         clearVoiceResult,
         devModeOpen,

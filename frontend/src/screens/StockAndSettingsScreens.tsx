@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppShell } from "../components/AppShell";
 import { APP_NAME, TAGLINE } from "../config/brand";
 import { LANGUAGE_OPTIONS } from "../i18n";
-import { ItemRecord, apiFetch, formatRupees } from "../state/api";
+import { ApiUser, ItemRecord, apiFetch, formatRupees } from "../state/api";
 import { useApp } from "../state/AppContext";
 
 const formatItemCount = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
@@ -515,7 +515,82 @@ export const SettingsScreen: React.FC = () => {
   const [shopName, setShopName] = useState(shop?.name || "Sri Lakshmi Traders");
   const [shopAddress, setShopAddress] = useState(shop?.address || "Shop #14, Grain Mandi Road");
   const [saveNote, setSaveNote] = useState("");
+  const [teamInviteCode, setTeamInviteCode] = useState(shop?.invite_code || "");
+  const [teamMembers, setTeamMembers] = useState<ApiUser[]>([]);
+  const [addingStaff, setAddingStaff] = useState(false);
+  const [newStaffName, setNewStaffName] = useState("");
+  const [newStaffPhone, setNewStaffPhone] = useState("");
+  const [newStaffEmail, setNewStaffEmail] = useState("");
+  const [teamError, setTeamError] = useState("");
+  const [teamNote, setTeamNote] = useState("");
   const isOwner = user?.role === "owner";
+
+  const loadTeam = useCallback(async () => {
+    if (!isOwner) return;
+    try {
+      const res = await apiFetch<{ invite_code: string; members: ApiUser[] }>(
+        "/api/shop/staff",
+        token
+      );
+      setTeamInviteCode(res.invite_code);
+      setTeamMembers(res.members);
+    } catch {
+      // Ignore if backend unavailable
+    }
+  }, [isOwner, token]);
+
+  useEffect(() => {
+    void loadTeam();
+  }, [loadTeam]);
+
+  const handleAddStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTeamError("");
+    setTeamNote("");
+    try {
+      await apiFetch("/api/shop/staff", token, {
+        method: "POST",
+        body: JSON.stringify({
+          name: newStaffName.trim(),
+          phone: newStaffPhone.trim(),
+          email: newStaffEmail.trim(),
+        }),
+      });
+      setNewStaffName("");
+      setNewStaffPhone("");
+      setNewStaffEmail("");
+      setAddingStaff(false);
+      setTeamNote("Staff member added! They can sign in with their phone/email right away.");
+      await loadTeam();
+    } catch (err) {
+      setTeamError(err instanceof Error ? err.message : "Could not add staff member");
+    }
+  };
+
+  const handleRemoveStaff = async (userId: string) => {
+    setTeamError("");
+    setTeamNote("");
+    try {
+      await apiFetch(`/api/shop/staff/${userId}`, token, { method: "DELETE" });
+      await loadTeam();
+      setTeamNote("Staff member removed.");
+    } catch (err) {
+      setTeamError(err instanceof Error ? err.message : "Could not remove staff member");
+    }
+  };
+
+  const handleRotateCode = async () => {
+    setTeamError("");
+    try {
+      const res = await apiFetch<{ invite_code: string }>("/api/shop/invite-code/rotate", token, {
+        method: "POST",
+      });
+      setTeamInviteCode(res.invite_code);
+      setTeamNote("Generated a new shop invite code.");
+    } catch (err) {
+      setTeamError(err instanceof Error ? err.message : "Could not rotate code");
+    }
+  };
 
   const speakSampleVoice = () => {
     if (!("speechSynthesis" in window)) return;
@@ -662,6 +737,143 @@ export const SettingsScreen: React.FC = () => {
           {saveNote && <p className="text-caption font-bold text-money">{saveNote}</p>}
         </section>
 
+        {/* Group 1B: Team & Staff (Owner Only) */}
+        {isOwner && (
+          <section>
+            <div className="flex items-center justify-between mb-2 px-1">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-[20px]">group</span>
+                <h2 className="text-label-md font-bold text-on-surface uppercase tracking-wider">
+                  Team &amp; Staff
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingStaff((v) => !v);
+                  setTeamError("");
+                }}
+                className="text-caption font-bold text-primary"
+              >
+                {addingStaff ? "Close" : "+ Add Staff"}
+              </button>
+            </div>
+            <div className="bg-surface-container-lowest border border-surface-dim rounded-[20px] p-4 shadow-[0_4px_18px_rgba(37,49,133,0.06)] space-y-3">
+              {/* Shop Invite Code */}
+              <div className="p-3 rounded-2xl bg-primary-fixed/50 border border-primary-fixed-dim flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant block">
+                    Shop Invite Code
+                  </span>
+                  <span className="text-headline-md font-extrabold tracking-widest text-primary">
+                    {teamInviteCode || shop?.invite_code || "------"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const code = teamInviteCode || shop?.invite_code || "";
+                      if (code && navigator.clipboard) {
+                        void navigator.clipboard.writeText(code);
+                        setTeamNote(`Copied code ${code}`);
+                      }
+                    }}
+                    className="px-3 min-h-[36px] rounded-full bg-primary text-on-primary text-[11px] font-bold"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRotateCode()}
+                    className="px-3 min-h-[36px] rounded-full bg-surface border border-surface-dim text-on-surface text-[11px] font-bold"
+                  >
+                    New Code
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-on-surface-variant">
+                Add your worker&apos;s phone/email below, or share this Shop Code so they can join
+                as Counter Staff.
+              </p>
+
+              {addingStaff && (
+                <form
+                  onSubmit={(e) => void handleAddStaff(e)}
+                  className="p-3 rounded-2xl bg-surface-container-low border border-surface-dim space-y-2"
+                >
+                  <input
+                    type="text"
+                    value={newStaffName}
+                    onChange={(e) => setNewStaffName(e.target.value)}
+                    placeholder="Staff name (e.g. Ravi)"
+                    className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md"
+                  />
+                  <input
+                    type="tel"
+                    value={newStaffPhone}
+                    onChange={(e) => setNewStaffPhone(e.target.value)}
+                    placeholder="Mobile number (+91 98...)"
+                    className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md"
+                  />
+                  <input
+                    type="email"
+                    value={newStaffEmail}
+                    onChange={(e) => setNewStaffEmail(e.target.value)}
+                    placeholder="Email (optional, if using Google login)"
+                    className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full min-h-[44px] rounded-full bg-primary text-on-primary text-label-md font-bold"
+                  >
+                    Save Staff Member
+                  </button>
+                </form>
+              )}
+
+              {teamError && (
+                <p className="text-caption font-semibold text-coral-deep">{teamError}</p>
+              )}
+              {teamNote && <p className="text-caption font-semibold text-money">{teamNote}</p>}
+
+              <div className="divide-y divide-surface-dim">
+                {teamMembers.map((m) => (
+                  <div key={m.user_id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-label-md font-bold text-on-surface truncate">{m.name}</p>
+                      <p className="text-[11px] text-on-surface-variant truncate">
+                        {m.phone || m.email || "Active member"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          m.role === "owner"
+                            ? "bg-primary text-on-primary"
+                            : "bg-primary-fixed text-primary"
+                        }`}
+                      >
+                        {m.role}
+                      </span>
+                      {m.role !== "owner" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveStaff(m.user_id)}
+                          aria-label={`Remove ${m.name}`}
+                          className="px-2.5 py-1 rounded-full bg-coral-soft text-coral-deep text-[11px] font-bold"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Group 2: Voice & Language */}
         <section>
           <div className="flex items-center gap-2 mb-2 px-1">
@@ -785,38 +997,40 @@ export const SettingsScreen: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setToken("mock:user_staff_raju");
-                  void refreshDashboard();
-                  navigate("/staff");
-                }}
-                className={`min-h-[48px] rounded-full text-caption font-bold border ${
-                  user?.role === "staff"
-                    ? "bg-primary text-on-primary border-primary shadow-sm"
-                    : "bg-surface-container-low text-on-surface border-surface-dim"
-                }`}
-              >
-                Staff (Raju)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setToken("mock:user_owner_suresh");
-                  void refreshDashboard();
-                  navigate("/owner");
-                }}
-                className={`min-h-[48px] rounded-full text-caption font-bold border ${
-                  user?.role === "owner"
-                    ? "bg-primary text-on-primary border-primary shadow-sm"
-                    : "bg-surface-container-low text-on-surface border-surface-dim"
-                }`}
-              >
-                Owner (Suresh)
-              </button>
-            </div>
+            {shop?.shop_id === "shop_sri_lakshmi" && (
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToken("mock:user_staff_raju");
+                    void refreshDashboard("mock:user_staff_raju");
+                    navigate("/staff");
+                  }}
+                  className={`min-h-[48px] rounded-full text-caption font-bold border ${
+                    user?.role === "staff"
+                      ? "bg-primary text-on-primary border-primary shadow-sm"
+                      : "bg-surface-container-low text-on-surface border-surface-dim"
+                  }`}
+                >
+                  Staff (Raju)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToken("mock:user_owner_suresh");
+                    void refreshDashboard("mock:user_owner_suresh");
+                    navigate("/owner");
+                  }}
+                  className={`min-h-[48px] rounded-full text-caption font-bold border ${
+                    user?.role === "owner"
+                      ? "bg-primary text-on-primary border-primary shadow-sm"
+                      : "bg-surface-container-low text-on-surface border-surface-dim"
+                  }`}
+                >
+                  Owner (Suresh)
+                </button>
+              </div>
+            )}
           </div>
         </section>
 

@@ -115,3 +115,81 @@ def verify_confirm_token(
         raise TokenValidationError("confirm_token replay detected")
 
     return claims
+
+
+@dataclass(frozen=True)
+class OnboardingClaims:
+    uid: str
+    phone: str
+    email: str
+    name: str
+    exp: int
+
+
+def issue_onboarding_token(
+    *,
+    secret: str,
+    phone: str = "",
+    email: str = "",
+    name: str = "",
+    uid: str = "",
+    ttl_seconds: int = 1800,
+    now: datetime | None = None,
+) -> str:
+    """Issue a short-lived HMAC-signed token carrying a verified signup identity."""
+    if not secret:
+        raise ValueError("CONFIRM_TOKEN_SECRET must not be empty")
+    ts = int((now or datetime.now(UTC)).timestamp())
+    payload = {
+        "kind": "onboarding",
+        "uid": uid,
+        "phone": phone,
+        "email": email,
+        "name": name,
+        "exp": ts + ttl_seconds,
+    }
+    payload_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    payload_b64 = _b64url_encode(payload_bytes)
+    sig = hmac.new(secret.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256).digest()
+    return f"{payload_b64}.{_b64url_encode(sig)}"
+
+
+def verify_onboarding_token(
+    *,
+    token: str,
+    secret: str,
+    now: datetime | None = None,
+) -> OnboardingClaims:
+    """Verify and decode a signed onboarding token."""
+    if not token or "." not in token:
+        raise TokenValidationError("Malformed or missing onboarding_token")
+    try:
+        payload_b64, sig_b64 = token.split(".", 1)
+        expected_sig = hmac.new(
+            secret.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256
+        ).digest()
+        provided_sig = _b64url_decode(sig_b64)
+    except Exception as exc:
+        raise TokenValidationError("Invalid onboarding_token encoding") from exc
+
+    if not hmac.compare_digest(expected_sig, provided_sig):
+        raise TokenValidationError("Invalid onboarding_token signature")
+
+    try:
+        data = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+        if data.get("kind") != "onboarding":
+            raise ValueError("wrong token kind")
+        claims = OnboardingClaims(
+            uid=str(data.get("uid", "")),
+            phone=str(data.get("phone", "")),
+            email=str(data.get("email", "")),
+            name=str(data.get("name", "")),
+            exp=int(data["exp"]),
+        )
+    except Exception as exc:
+        raise TokenValidationError("Invalid onboarding_token payload") from exc
+
+    ts = int((now or datetime.now(UTC)).timestamp())
+    if ts > claims.exp:
+        raise TokenValidationError("Onboarding session expired. Please sign in again.")
+    return claims

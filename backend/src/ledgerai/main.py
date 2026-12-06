@@ -212,6 +212,8 @@ def create_app(
                         await coordinator.handle_client_text(str(data.get("text", "")))
                     elif msg_type == "ui_confirm":
                         await coordinator.handle_ui_confirm(data.get("proposal_id"))
+                    elif msg_type == "ui_cancel":
+                        await coordinator.handle_ui_cancel()
                     elif msg_type == "select_party":
                         pname = str(data.get("party_name", data.get("party_id", "")))
                         await coordinator.handle_client_text(f"I mean {pname}")

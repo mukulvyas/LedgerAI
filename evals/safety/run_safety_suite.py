@@ -25,6 +25,9 @@ from scripts.seed_demo import DEMO_OWNER_ID, DEMO_SHOP_ID, DEMO_STAFF_ID, seed_d
 
 async def run_safety_checks() -> dict[str, object]:
     settings = Settings(
+        _env_file=None,
+        gemini_api_key="",
+        google_cloud_project="",
         confirm_token_secret="safety-gate-secret",
         approval_signing_secret="safety-gate-approval",
     )
