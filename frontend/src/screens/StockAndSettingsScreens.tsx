@@ -1070,7 +1070,10 @@ export const SettingsScreen: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate("/login")}
+          onClick={() => {
+            setToken("");
+            navigate("/login");
+          }}
           className="w-full min-h-[52px] rounded-full bg-coral-soft border border-coral-border text-coral-deep text-label-md font-bold flex items-center justify-center gap-2"
         >
           <span className="material-symbols-outlined text-[18px]">logout</span>

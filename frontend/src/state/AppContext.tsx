@@ -135,7 +135,7 @@ const SPEECH_LANG_MAP: Record<string, string> = {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setTokenState] = useState<string>(
-    () => localStorage.getItem("ledgerai_token") || "mock:user_staff_raju"
+    () => localStorage.getItem("ledgerai_token") || ""
   );
   const [user, setUser] = useState<ApiUser | null>(null);
   const [shop, setShop] = useState<ApiShop | null>(null);
@@ -192,6 +192,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const hasUserSpokenRef = useRef<boolean>(false);
 
   const setToken = useCallback((tok: string) => {
+    if (!tok) {
+      localStorage.removeItem("ledgerai_token");
+      setTokenState("");
+      setUser(null);
+      setShop(null);
+      setParties([]);
+      setItems([]);
+      setEntries([]);
+      setApprovals([]);
+      setPoDrafts([]);
+      return;
+    }
     localStorage.setItem("ledgerai_token", tok);
     setTokenState(tok);
   }, []);
@@ -210,6 +222,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshDashboard = useCallback(
     async (overrideToken?: string) => {
       const activeTok = overrideToken ?? token;
+      if (!activeTok) {
+        return;
+      }
       try {
         const [meRes, partyRes, itemRes, ledgerRes, aprRes, poRes] = await Promise.all([
           apiFetch<{ user: ApiUser; shop: ApiShop }>("/api/me", activeTok),

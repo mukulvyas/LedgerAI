@@ -23,8 +23,19 @@ import { StaffDashboardScreen } from "../screens/StaffDashboardScreen";
 import { SettingsScreen, StockScreen } from "../screens/StockAndSettingsScreens";
 import { ActivityTimelineScreen, SuccessEntryScreen } from "../screens/SuccessAndTimelineScreens";
 
+const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token } = useApp();
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+};
+
 const RoleHomeRouter: React.FC = () => {
-  const { user } = useApp();
+  const { token, user } = useApp();
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
   return user?.role === "owner" ? <OwnerDashboardScreen /> : <StaffDashboardScreen />;
 };
 
@@ -36,24 +47,24 @@ export const App: React.FC = () => {
           <Route path="/login" element={<LoginScreen />} />
           <Route path="/setup" element={<LanguageSetupScreen />} />
           <Route path="/" element={<RoleHomeRouter />} />
-          <Route path="/staff" element={<StaffDashboardScreen />} />
-          <Route path="/owner" element={<OwnerDashboardScreen />} />
-          <Route path="/owner/approvals" element={<OwnerApprovalsHubScreen />} />
-          <Route path="/listen" element={<ListeningScreen />} />
-          <Route path="/approvals/waiting/:proposalId" element={<WaitingApprovalScreen />} />
-          <Route path="/approvals/:approvalId" element={<OwnerApprovalScreen />} />
-          <Route path="/success/:txnId" element={<SuccessEntryScreen />} />
-          <Route path="/timeline/:sessionId" element={<ActivityTimelineScreen />} />
-          <Route path="/ledger" element={<LedgerScreen />} />
-          <Route path="/ledger/:partyId" element={<CustomerDetailScreen />} />
-          <Route path="/ledger/:partyId/payment" element={<PaymentReceivedSheet />} />
-          <Route path="/ledger/:partyId/statement" element={<StatementPdfScreen />} />
-          <Route path="/ledger/:partyId/share" element={<WhatsAppShareSheet />} />
-          <Route path="/ledger/:partyId/share/success" element={<WhatsAppShareSuccessScreen />} />
-          <Route path="/receipt/:txnId" element={<PaymentReceiptScreen />} />
-          <Route path="/receipt/:txnId/print" element={<ThermalPrintPreviewScreen />} />
-          <Route path="/stock" element={<StockScreen />} />
-          <Route path="/more" element={<SettingsScreen />} />
+          <Route path="/staff" element={<RequireAuth><StaffDashboardScreen /></RequireAuth>} />
+          <Route path="/owner" element={<RequireAuth><OwnerDashboardScreen /></RequireAuth>} />
+          <Route path="/owner/approvals" element={<RequireAuth><OwnerApprovalsHubScreen /></RequireAuth>} />
+          <Route path="/listen" element={<RequireAuth><ListeningScreen /></RequireAuth>} />
+          <Route path="/approvals/waiting/:proposalId" element={<RequireAuth><WaitingApprovalScreen /></RequireAuth>} />
+          <Route path="/approvals/:approvalId" element={<RequireAuth><OwnerApprovalScreen /></RequireAuth>} />
+          <Route path="/success/:txnId" element={<RequireAuth><SuccessEntryScreen /></RequireAuth>} />
+          <Route path="/timeline/:sessionId" element={<RequireAuth><ActivityTimelineScreen /></RequireAuth>} />
+          <Route path="/ledger" element={<RequireAuth><LedgerScreen /></RequireAuth>} />
+          <Route path="/ledger/:partyId" element={<RequireAuth><CustomerDetailScreen /></RequireAuth>} />
+          <Route path="/ledger/:partyId/payment" element={<RequireAuth><PaymentReceivedSheet /></RequireAuth>} />
+          <Route path="/ledger/:partyId/statement" element={<RequireAuth><StatementPdfScreen /></RequireAuth>} />
+          <Route path="/ledger/:partyId/share" element={<RequireAuth><WhatsAppShareSheet /></RequireAuth>} />
+          <Route path="/ledger/:partyId/share/success" element={<RequireAuth><WhatsAppShareSuccessScreen /></RequireAuth>} />
+          <Route path="/receipt/:txnId" element={<RequireAuth><PaymentReceiptScreen /></RequireAuth>} />
+          <Route path="/receipt/:txnId/print" element={<RequireAuth><ThermalPrintPreviewScreen /></RequireAuth>} />
+          <Route path="/stock" element={<RequireAuth><StockScreen /></RequireAuth>} />
+          <Route path="/more" element={<RequireAuth><SettingsScreen /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

@@ -227,6 +227,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
                 role="menuitem"
                 onClick={() => {
                   setProfileMenuOpen(false);
+                  setToken("");
                   navigate("/login");
                 }}
                 className="w-full min-h-[44px] px-3 rounded-xl bg-[#FFE4E6]/70 hover:bg-[#FFE4E6] text-left text-caption font-bold text-[#BE123C] flex items-center gap-2.5"
@@ -308,6 +309,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
                   type="button"
                   onClick={() => {
                     setProfileViewOpen(false);
+                    setToken("");
                     navigate("/login");
                   }}
                   className="min-h-[48px] rounded-full bg-[#FFE4E6] border border-[#FDA4AF] text-[#BE123C] text-label-md font-bold flex items-center justify-center gap-1.5"
