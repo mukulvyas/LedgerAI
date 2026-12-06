@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppShell } from "../components/AppShell";
@@ -34,6 +34,25 @@ export const OwnerDashboardScreen: React.FC = () => {
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<{ text: string; tone: "good" | "bad" } | null>(null);
+  const [digest, setDigest] = useState<{
+    summary: string;
+    highlight_action: string;
+    used_llm: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{ summary: string; highlight_action: string; used_llm: boolean }>("/api/owner/digest", token)
+      .then((res) => {
+        if (active) setDigest(res);
+      })
+      .catch(() => {
+        // Non-blocking when offline or switching roles
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, entries.length, approvals.length]);
 
   const pendingApprovals = approvals.filter((a) => a.status === "pending");
   const pendingStockPos = poDrafts.filter((p) => p.status === "draft_pending_owner_approval");
@@ -196,6 +215,29 @@ export const OwnerDashboardScreen: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {digest && (
+        <section className="mb-5 p-4 rounded-[20px] bg-primary-fixed/70 border border-primary-fixed-dim flex items-start gap-3">
+          <div className="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-caption font-bold text-primary uppercase tracking-wider">
+                Shop Assistant Tip
+              </span>
+              {digest.used_llm && (
+                <span className="px-2 py-0.5 rounded-full bg-surface-container-lowest text-primary text-[10px] font-bold">
+                  Gemini
+                </span>
+              )}
+            </div>
+            <p className="text-caption text-on-surface font-medium mt-1 leading-snug">
+              {digest.highlight_action}
+            </p>
+          </div>
+        </section>
+      )}
 
       {statusNote && (
         <div

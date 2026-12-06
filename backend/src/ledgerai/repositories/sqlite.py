@@ -18,6 +18,7 @@ from ledgerai.domain.models import (
     StockMovement,
     Supplier,
     User,
+    phones_match,
 )
 from ledgerai.repositories.base import LedgerRepository
 
@@ -142,20 +143,59 @@ class SqliteLedgerRepository(LedgerRepository):
             )
         return shop
 
+    async def get_shop_by_invite_code(self, invite_code: str) -> Shop | None:
+        code = invite_code.strip().replace("-", "").upper()
+        if not code:
+            return None
+        with self._connect() as conn:
+            rows = conn.execute("SELECT data FROM shops").fetchall()
+            for r in rows:
+                s = Shop.model_validate_json(r["data"])
+                if s.invite_code.strip().replace("-", "").upper() == code:
+                    return s
+        return None
+
     async def get_user(self, user_id: str) -> User | None:
         with self._connect() as conn:
             row = conn.execute("SELECT data FROM users WHERE user_id = ?", (user_id,)).fetchone()
             return User.model_validate_json(row["data"]) if row else None
 
     async def get_user_by_phone(self, shop_id: str, phone: str) -> User | None:
-        norm = phone.strip().replace(" ", "")
         with self._connect() as conn:
             rows = conn.execute("SELECT data FROM users WHERE shop_id = ?", (shop_id,)).fetchall()
             for r in rows:
                 u = User.model_validate_json(r["data"])
-                if u.phone.strip().replace(" ", "") == norm:
+                if phones_match(u.phone, phone):
                     return u
         return None
+
+    async def find_user_by_phone(self, phone: str) -> User | None:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT data FROM users").fetchall()
+            for r in rows:
+                u = User.model_validate_json(r["data"])
+                if phones_match(u.phone, phone):
+                    return u
+        return None
+
+    async def find_user_by_email(self, email: str) -> User | None:
+        target = email.strip().lower()
+        if not target:
+            return None
+        with self._connect() as conn:
+            rows = conn.execute("SELECT data FROM users").fetchall()
+            for r in rows:
+                u = User.model_validate_json(r["data"])
+                if u.email.strip().lower() == target:
+                    return u
+        return None
+
+    async def list_shop_users(self, shop_id: str) -> list[User]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT data FROM users WHERE shop_id = ?", (shop_id,)).fetchall()
+            users = [User.model_validate_json(r["data"]) for r in rows]
+        users.sort(key=lambda u: (0 if u.role.value == "owner" else 1, u.name.lower()))
+        return users
 
     async def upsert_user(self, user: User) -> User:
         with self._connect() as conn:
@@ -466,6 +506,14 @@ class SqliteLedgerRepository(LedgerRepository):
             ).fetchone()
             return ApprovalRecord.model_validate_json(row["data"]) if row else None
 
+    async def find_approval_by_id(self, approval_id: str) -> ApprovalRecord | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT data FROM approvals WHERE approval_id = ? LIMIT 1",
+                (approval_id,),
+            ).fetchone()
+            return ApprovalRecord.model_validate_json(row["data"]) if row else None
+
     async def get_approval_by_proposal(
         self, shop_id: str, proposal_id: str
     ) -> ApprovalRecord | None:
@@ -524,6 +572,19 @@ class SqliteLedgerRepository(LedgerRepository):
                 (shop_id, invoice_id),
             ).fetchone()
             return InvoiceRecord.model_validate_json(row["data"]) if row else None
+
+    async def find_invoice_by_whatsapp_message_id(
+        self, message_id: str
+    ) -> InvoiceRecord | None:
+        if not message_id:
+            return None
+        with self._connect() as conn:
+            rows = conn.execute("SELECT data FROM invoices").fetchall()
+            for r in rows:
+                inv = InvoiceRecord.model_validate_json(r["data"])
+                if inv.whatsapp_message_id == message_id:
+                    return inv
+        return None
 
     async def save_po_draft(self, po: PurchaseOrderDraft) -> PurchaseOrderDraft:
         with self._connect() as conn:

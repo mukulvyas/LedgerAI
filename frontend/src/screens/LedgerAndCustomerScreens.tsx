@@ -7,6 +7,7 @@ import { EntryFeedList } from "../components/EntryCards";
 import { APP_NAME, TAGLINE } from "../config/brand";
 import {
   InvoiceRecordItem,
+  ItemRecord,
   LedgerEntryRecord,
   PartyRecord,
   apiFetch,
@@ -14,6 +15,426 @@ import {
   formatRupees,
 } from "../state/api";
 import { useApp } from "../state/AppContext";
+
+interface ManualLineDraft {
+  sku: string;
+  qty: string;
+}
+
+interface ManualEntryResponse {
+  status: "committed" | "needs_owner_approval";
+  proposal?: { policy_reason?: string; total_display?: string };
+  entry?: { entry_id: string; party_name: string; total_display?: string };
+}
+
+/**
+ * Clean mobile-friendly Manual Ledger Entry sheet supporting:
+ * - Existing customer OR creating a new customer (with OPTIONAL WhatsApp/phone number)
+ * - Credit (Udhaar), Cash Sale, or Payment In
+ * - Multi-item selection with live total calculation & G4 owner-approval handling
+ */
+const ManualEntryModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  lockedParty?: PartyRecord | null;
+  onSaved?: () => Promise<void> | void;
+}> = ({ open, onClose, lockedParty = null, onSaved }) => {
+  const { token, parties, items, refreshDashboard } = useApp();
+  const [txnType, setTxnType] = useState<"credit_sale" | "cash_sale" | "payment_received">(
+    "credit_sale"
+  );
+  const [customerMode, setCustomerMode] = useState<"existing" | "new">(
+    lockedParty || parties.length > 0 ? "existing" : "new"
+  );
+  const [selectedPartyId, setSelectedPartyId] = useState<string>(
+    lockedParty?.party_id || parties[0]?.party_id || ""
+  );
+  const [newCustomerName, setNewCustomerName] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState(lockedParty?.phone || "");
+  const [sendWhatsapp, setSendWhatsapp] = useState(Boolean(lockedParty?.phone));
+  const [lines, setLines] = useState<ManualLineDraft[]>(() => [
+    { sku: items[0]?.sku || "", qty: "1" },
+  ]);
+  const [paymentRupees, setPaymentRupees] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    if (lockedParty) {
+      setCustomerMode("existing");
+      setSelectedPartyId(lockedParty.party_id);
+      setWhatsappPhone(lockedParty.phone || "");
+      setSendWhatsapp(Boolean(lockedParty.phone));
+    } else if (!selectedPartyId && parties[0]) {
+      setSelectedPartyId(parties[0].party_id);
+    }
+    if (lines.length === 1 && !lines[0].sku && items[0]) {
+      setLines([{ sku: items[0].sku, qty: "1" }]);
+    }
+  }, [open, lockedParty, parties, items]);
+
+  if (!open) return null;
+
+  const selectedPartyObj =
+    lockedParty || parties.find((p) => p.party_id === selectedPartyId) || null;
+  const effectivePhone =
+    customerMode === "new"
+      ? whatsappPhone.trim()
+      : (whatsappPhone.trim() || selectedPartyObj?.phone || "");
+
+  const itemsBySku: Record<string, ItemRecord> = Object.fromEntries(
+    items.map((it) => [it.sku, it])
+  );
+  const estimatedPaise =
+    txnType === "payment_received"
+      ? Math.round((Number(paymentRupees) || 0) * 100)
+      : lines.reduce((acc, ln) => {
+          const item = itemsBySku[ln.sku];
+          const q = Number(ln.qty) || 0;
+          if (!item || q <= 0) return acc;
+          const base = Math.round(item.price_paise * q);
+          const gst = Math.round((base * item.gst_rate_bps) / 10000);
+          return acc + base + gst;
+        }, 0);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    if (customerMode === "new" && !newCustomerName.trim()) {
+      setErrorMsg("Enter a customer name.");
+      return;
+    }
+    if (customerMode === "existing" && !selectedPartyId) {
+      setErrorMsg("Select a customer or switch to New Customer.");
+      return;
+    }
+    if (txnType === "payment_received" && (Number(paymentRupees) || 0) <= 0) {
+      setErrorMsg("Enter a payment amount greater than zero.");
+      return;
+    }
+    const cleanLines = lines
+      .filter((ln) => ln.sku && (Number(ln.qty) || 0) > 0)
+      .map((ln) => ({ sku: ln.sku, qty: Number(ln.qty) }));
+    if (txnType !== "payment_received" && cleanLines.length === 0) {
+      setErrorMsg("Add at least one item with a valid quantity.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<ManualEntryResponse>("/api/ledger/manual", token, {
+        method: "POST",
+        body: JSON.stringify({
+          party_id: customerMode === "existing" ? selectedPartyId : null,
+          new_party_name: customerMode === "new" ? newCustomerName.trim() : "",
+          new_party_phone: customerMode === "new" ? whatsappPhone.trim() : "",
+          whatsapp_phone: whatsappPhone.trim(),
+          txn_type: txnType,
+          lines: txnType === "payment_received" ? [] : cleanLines,
+          payment_amount_paise:
+            txnType === "payment_received" ? Math.round(Number(paymentRupees) * 100) : null,
+          send_whatsapp: Boolean(sendWhatsapp && effectivePhone),
+        }),
+      });
+      await refreshDashboard();
+      if (onSaved) await onSaved();
+      if (res.status === "needs_owner_approval") {
+        setNoticeMsg(
+          res.proposal?.policy_reason ||
+            "Credit limit exceeded — sent to Owner for approval before saving."
+        );
+        return;
+      }
+      setNewCustomerName("");
+      if (!lockedParty) setWhatsappPhone("");
+      setPaymentRupees("");
+      setLines([{ sku: items[0]?.sku || "", qty: "1" }]);
+      onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not save entry");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manual Ledger Entry"
+    >
+      <div className="w-full max-w-[440px] max-h-[90vh] overflow-y-auto rounded-t-[24px] sm:rounded-[24px] bg-surface-container-lowest border border-surface-dim shadow-2xl p-4 space-y-3.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-headline-md font-bold text-on-surface">New Manual Entry</h2>
+            <p className="text-[11px] text-on-surface-variant">
+              WhatsApp / phone number is optional
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close manual entry"
+            className="w-9 h-9 rounded-full bg-surface-container-low border border-surface-dim flex items-center justify-center text-on-surface-variant"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+          {/* Transaction Type */}
+          <div className="grid grid-cols-3 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-surface-dim">
+            {[
+              { id: "credit_sale" as const, label: "Credit (Udhaar)" },
+              { id: "cash_sale" as const, label: "Cash Sale" },
+              { id: "payment_received" as const, label: "Payment In" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTxnType(t.id)}
+                className={`min-h-[38px] px-2 rounded-lg text-[11px] font-bold transition-colors ${
+                  txnType === t.id
+                    ? "bg-primary text-on-primary shadow-sm"
+                    : "text-on-surface-variant"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Customer Selector or New Customer */}
+          {!lockedParty && (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setCustomerMode("existing")}
+                className={`flex-1 min-h-[38px] rounded-xl text-caption font-bold border ${
+                  customerMode === "existing"
+                    ? "bg-primary-fixed text-primary border-primary/30"
+                    : "bg-surface text-on-surface-variant border-surface-dim"
+                }`}
+              >
+                Existing Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomerMode("new");
+                  setWhatsappPhone("");
+                }}
+                className={`flex-1 min-h-[38px] rounded-xl text-caption font-bold border ${
+                  customerMode === "new"
+                    ? "bg-primary-fixed text-primary border-primary/30"
+                    : "bg-surface text-on-surface-variant border-surface-dim"
+                }`}
+              >
+                + New Customer
+              </button>
+            </div>
+          )}
+
+          {customerMode === "existing" ? (
+            lockedParty ? (
+              <div className="px-3 py-2.5 rounded-xl bg-surface-container-low border border-surface-dim flex items-center justify-between">
+                <span className="text-label-md font-bold text-on-surface">{lockedParty.name}</span>
+                <span className="text-[11px] text-on-surface-variant">
+                  Due {formatRupees(lockedParty.outstanding_paise)}
+                </span>
+              </div>
+            ) : (
+              <select
+                value={selectedPartyId}
+                onChange={(e) => {
+                  setSelectedPartyId(e.target.value);
+                  const found = parties.find((p) => p.party_id === e.target.value);
+                  setWhatsappPhone(found?.phone || "");
+                  setSendWhatsapp(Boolean(found?.phone));
+                }}
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md text-on-surface"
+              >
+                {parties.map((p) => (
+                  <option key={p.party_id} value={p.party_id}>
+                    {p.name} ({formatRupees(p.outstanding_paise)} due)
+                  </option>
+                ))}
+              </select>
+            )
+          ) : (
+            <input
+              type="text"
+              value={newCustomerName}
+              onChange={(e) => setNewCustomerName(e.target.value)}
+              placeholder="Customer name (required)"
+              className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md"
+            />
+          )}
+
+          {/* Optional WhatsApp / Phone Number */}
+          <div>
+            <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
+              WhatsApp / Phone Number (Optional)
+            </label>
+            <input
+              type="tel"
+              value={whatsappPhone}
+              onChange={(e) => {
+                setWhatsappPhone(e.target.value);
+                if (e.target.value.trim()) setSendWhatsapp(true);
+              }}
+              placeholder="Leave blank if no number, or +91 98..."
+              className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md"
+            />
+          </div>
+
+          {/* Items or Payment Amount */}
+          {txnType === "payment_received" ? (
+            <div>
+              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
+                Payment Amount (₹)
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="any"
+                value={paymentRupees}
+                onChange={(e) => setPaymentRupees(e.target.value)}
+                placeholder="e.g. 500"
+                className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim text-body-md font-bold"
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-on-surface-variant">
+                  Items &amp; Quantity
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLines((prev) => [...prev, { sku: items[0]?.sku || "", qty: "1" }])
+                  }
+                  className="text-[11px] font-bold text-primary"
+                >
+                  + Add item
+                </button>
+              </div>
+              {lines.map((ln, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <select
+                    value={ln.sku}
+                    onChange={(e) =>
+                      setLines((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, sku: e.target.value } : row))
+                      )
+                    }
+                    className="flex-1 min-w-0 h-11 px-2.5 rounded-xl bg-surface border border-surface-dim text-caption font-medium"
+                  >
+                    {items.map((it) => (
+                      <option key={it.sku} value={it.sku}>
+                        {it.name} ({formatRupees(it.price_paise)}/{it.unit})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.5"
+                    value={ln.qty}
+                    onChange={(e) =>
+                      setLines((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, qty: e.target.value } : row))
+                      )
+                    }
+                    aria-label="Quantity"
+                    className="w-20 h-11 px-2.5 rounded-xl bg-surface border border-surface-dim text-body-md font-bold text-center"
+                  />
+                  {lines.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Remove item"
+                      className="w-9 h-11 rounded-xl text-coral-deep flex items-center justify-center"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <label className="flex items-center gap-2 text-caption text-on-surface-variant pt-0.5">
+            <input
+              type="checkbox"
+              checked={Boolean(sendWhatsapp && effectivePhone)}
+              disabled={!effectivePhone}
+              onChange={(e) => setSendWhatsapp(e.target.checked)}
+              className="rounded border-surface-dim"
+            />
+            <span>
+              {effectivePhone
+                ? `Send WhatsApp bill to ${effectivePhone}`
+                : "No WhatsApp number — saves entry & PDF only"}
+            </span>
+          </label>
+
+          {errorMsg && (
+            <div className="p-2.5 rounded-xl bg-coral-soft border border-coral-border text-coral-deep text-caption font-semibold">
+              {errorMsg}
+            </div>
+          )}
+          {noticeMsg && (
+            <div className="p-3 rounded-xl bg-marigold-soft border border-marigold-border text-marigold-deep text-caption font-semibold space-y-2">
+              <p>{noticeMsg}</p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-full bg-surface-container-lowest text-on-surface text-[11px] font-bold border border-surface-dim"
+              >
+                Done
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-1 border-t border-surface-dim">
+            <div>
+              <span className="text-[10px] uppercase tracking-wider text-on-surface-variant font-semibold block">
+                Total
+              </span>
+              <span className="text-headline-md font-extrabold text-primary">
+                {formatRupees(estimatedPaise)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-surface-dim text-label-md font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-[44px] px-5 rounded-full bg-primary text-on-primary text-label-md font-bold shadow-md disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : "Save Entry"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
 
 /**
  * Stitch Screen 10: Ledger (/ledger)
@@ -41,6 +462,7 @@ export const LedgerScreen: React.FC = () => {
   const [sortHigh, setSortHigh] = useState(true);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newAddress, setNewAddress] = useState("");
@@ -404,14 +826,14 @@ export const LedgerScreen: React.FC = () => {
               type="tel"
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
-              placeholder="+91 98..."
+              placeholder="WhatsApp / phone (optional, +91 98...)"
               className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim"
             />
             <input
               type="text"
               value={newAddress}
               onChange={(e) => setNewAddress(e.target.value)}
-              placeholder="Shop / Market address"
+              placeholder="Shop / Market address (optional)"
               className="w-full h-11 px-3 rounded-xl bg-surface border border-surface-dim"
             />
             <div className="flex gap-2">
@@ -431,18 +853,27 @@ export const LedgerScreen: React.FC = () => {
             </div>
           </form>
         ) : (
-          <div className="pt-2">
+          <div className="pt-2 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setManualOpen(true)}
+              className="h-14 rounded-full bg-primary text-on-primary text-label-md font-bold shadow-lg flex items-center justify-center gap-1.5 px-3"
+            >
+              <span className="material-symbols-outlined text-[20px]">add_notes</span>
+              <span>+ New Entry</span>
+            </button>
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="w-full h-14 rounded-full bg-primary text-on-primary text-label-md font-bold shadow-lg flex items-center justify-center gap-2"
+              className="h-14 rounded-full bg-primary-fixed text-primary border border-primary-fixed-dim text-label-md font-bold shadow-sm flex items-center justify-center gap-1.5 px-3"
             >
-              <span className="material-symbols-outlined text-[22px]">person_add</span>
+              <span className="material-symbols-outlined text-[20px]">person_add</span>
               <span>{dict.ledger.addCustomer}</span>
             </button>
           </div>
         )}
       </div>
+      <ManualEntryModal open={manualOpen} onClose={() => setManualOpen(false)} />
     </AppShell>
   );
 };
@@ -463,15 +894,20 @@ export const CustomerDetailScreen: React.FC = () => {
   );
   const [entries, setEntries] = useState<LedgerEntryRecord[]>([]);
   const [txnFilter, setTxnFilter] = useState<"all" | "credit" | "paid">("all");
+  const [manualOpen, setManualOpen] = useState(false);
 
-  useEffect(() => {
-    if (!partyId) return;
-    apiFetch<{ party: PartyRecord; entries: LedgerEntryRecord[] }>(`/api/parties/${partyId}`, token)
+  const loadPartyDetail = () => {
+    if (!partyId) return Promise.resolve();
+    return apiFetch<{ party: PartyRecord; entries: LedgerEntryRecord[] }>(`/api/parties/${partyId}`, token)
       .then((res) => {
         setParty(res.party);
         setEntries(res.entries);
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    void loadPartyDetail();
   }, [partyId, token]);
 
   if (!party) {
@@ -639,19 +1075,28 @@ export const CustomerDetailScreen: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              void startVoiceSession();
-              navigate("/listen");
-            }}
+            onClick={() => setManualOpen(true)}
             className="min-h-[52px] px-3 rounded-full bg-secondary-fixed text-tertiary flex items-center justify-center gap-2 shadow-sm"
           >
-            <span className="material-symbols-outlined text-[20px]">remove_circle</span>
+            <span className="material-symbols-outlined text-[20px]">edit_note</span>
             <div className="flex flex-col text-left leading-tight">
-              <span className="text-label-md font-bold">- Add Credit</span>
-              <span className="text-[10px] text-on-surface-variant">New credit sale</span>
+              <span className="text-label-md font-bold">+ Manual Entry</span>
+              <span className="text-[10px] text-on-surface-variant">Sale / Credit</span>
             </div>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            void startVoiceSession();
+            navigate("/listen");
+          }}
+          className="w-full min-h-[42px] px-4 rounded-full bg-primary-fixed/60 border border-primary-fixed-dim text-primary text-caption font-bold flex items-center justify-center gap-1.5"
+        >
+          <span className="material-symbols-outlined text-[18px]">mic</span>
+          <span>Speak new entry by voice instead</span>
+        </button>
 
         {/* Bento Metrics Row */}
         <div className="grid grid-cols-3 gap-2">
@@ -726,6 +1171,12 @@ export const CustomerDetailScreen: React.FC = () => {
           }
         />
       </div>
+      <ManualEntryModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        lockedParty={party}
+        onSaved={loadPartyDetail}
+      />
     </AppShell>
   );
 };
@@ -977,6 +1428,8 @@ export const PaymentReceiptScreen: React.FC = () => {
   const [party, setParty] = useState<PartyRecord | null>(null);
   const [invoice, setInvoice] = useState<InvoiceRecordItem | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [sendingWa, setSendingWa] = useState(false);
+  const [waNotice, setWaNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!txnId) return;
@@ -1020,6 +1473,31 @@ export const PaymentReceiptScreen: React.FC = () => {
       );
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleSendInvoiceWhatsApp = async () => {
+    if (!txnId) return;
+    setSendingWa(true);
+    setWaNotice(null);
+    try {
+      const res = await apiFetch<{
+        result: { whatsapp_status: string; invoice_number: string };
+        invoice: InvoiceRecordItem | null;
+      }>(`/api/invoices/${encodeURIComponent(txnId)}/send`, token, {
+        method: "POST",
+        body: JSON.stringify({ force_resend: true }),
+      });
+      if (res.invoice) setInvoice(res.invoice);
+      setWaNotice(
+        res.result.whatsapp_status === "generated" || res.result.whatsapp_status === "skipped_no_phone"
+          ? "No WhatsApp number saved for this customer yet — add a phone number or share statement manually."
+          : `GST Invoice #${res.result.invoice_number} sent on WhatsApp (${res.result.whatsapp_status}).`
+      );
+    } catch (err) {
+      setWaNotice(err instanceof Error ? err.message : "Could not send invoice on WhatsApp");
+    } finally {
+      setSendingWa(false);
     }
   };
 
@@ -1189,12 +1667,18 @@ export const PaymentReceiptScreen: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate(`/ledger/${entry?.party_id || "party_ramesh_naidu"}/share`)}
+            disabled={sendingWa}
+            onClick={() => void handleSendInvoiceWhatsApp()}
             className="w-full h-12 rounded-full bg-primary-fixed text-primary text-label-md font-bold flex items-center justify-center gap-2"
           >
             <span className="material-symbols-outlined text-[18px]">send</span>
-            <span>Resend Receipt on WhatsApp</span>
+            <span>{sendingWa ? "Sending Invoice on WhatsApp..." : "Send GST Invoice on WhatsApp"}</span>
           </button>
+          {waNotice && (
+            <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-dim text-caption text-on-surface font-medium text-center">
+              {waNotice}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"

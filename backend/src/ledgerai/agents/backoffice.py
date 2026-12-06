@@ -1,9 +1,13 @@
 """Google ADK back-office workflow agents: InvoiceComposer, Reorder, and Digest."""
+import asyncio
+import os
+from functools import lru_cache
 from pathlib import Path
 
 from google.adk.agents import LlmAgent
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
+from google.genai import types as genai_types
 from pydantic import BaseModel
 
 from ledgerai.config import Settings, get_settings
@@ -37,6 +41,48 @@ class FeedbackDigest(BaseModel):
     category: str  # "supplier_delay" | "quality" | "pricing" | "customer_note" | "other"
     summary: str
     action_item: str
+
+
+class ShopDigestSummary(BaseModel):
+    summary: str
+    highlight_action: str
+    used_llm: bool = False
+    language: str = "en"
+
+
+def has_llm_credentials(cfg: Settings) -> bool:
+    """Return True if either Gemini AI Studio API key or Google Cloud Vertex AI project is set."""
+    return bool(cfg.gemini_api_key or cfg.google_cloud_project)
+
+
+@lru_cache(maxsize=1)
+def _has_gcp_adc() -> bool:
+    """Check once whether Google Application Default Credentials exist on this machine."""
+    try:
+        import google.auth
+
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        return creds is not None
+    except Exception:
+        return False
+
+
+def _can_invoke_llm_now(cfg: Settings) -> bool:
+    if cfg.gemini_api_key:
+        return True
+    if cfg.google_cloud_project:
+        return _has_gcp_adc()
+    return False
+
+
+def _configure_adk_env(cfg: Settings) -> None:
+    """Propagate AI Studio or Vertex AI settings to environment variables expected by Google ADK."""
+    if cfg.gemini_api_key:
+        os.environ.setdefault("GOOGLE_API_KEY", cfg.gemini_api_key)
+    elif cfg.google_cloud_project:
+        os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
+        os.environ.setdefault("GOOGLE_CLOUD_PROJECT", cfg.google_cloud_project)
+        os.environ.setdefault("GOOGLE_CLOUD_LOCATION", cfg.google_cloud_location)
 
 
 def _load_prompt(settings: Settings, filename: str, fallback: str) -> str:
@@ -90,25 +136,30 @@ def build_digest_agent(settings: Settings | None = None) -> LlmAgent:
     )
 
 
-async def _run_adk_text(agent: LlmAgent, prompt_text: str) -> str:
-    session_service = InMemorySessionService()
-    app_name = "ledgerai_backoffice"
-    user_id = "system"
-    session_id = f"bo_{agent.name}"
-    await session_service.create_session(app_name=app_name, user_id=user_id, session_id=session_id)
-    runner = Runner(agent=agent, app_name=app_name, session_service=session_service)
-    chunks: list[str] = []
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=session_id,
-        new_message={"role": "user", "parts": [{"text": prompt_text}]},  # type: ignore[arg-type]
-    ):
-        content = getattr(event, "content", None)
-        if content and getattr(content, "parts", None):
-            for p in content.parts:
-                if getattr(p, "text", None):
-                    chunks.append(str(p.text))
-    return "".join(chunks).strip()
+async def _run_adk_text(agent: LlmAgent, prompt_text: str, timeout_s: float = 4.0) -> str:
+    async def _invoke() -> str:
+        session_service = InMemorySessionService()
+        app_name = "ledgerai_backoffice"
+        user_id = "system"
+        session_id = f"bo_{agent.name}"
+        await session_service.create_session(app_name=app_name, user_id=user_id, session_id=session_id)
+        runner = Runner(agent=agent, app_name=app_name, session_service=session_service)
+        chunks: list[str] = []
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=genai_types.Content(
+                role="user", parts=[genai_types.Part.from_text(text=prompt_text)]
+            ),
+        ):
+            content = getattr(event, "content", None)
+            if content and getattr(content, "parts", None):
+                for p in content.parts:
+                    if getattr(p, "text", None):
+                        chunks.append(str(p.text))
+        return "".join(chunks).strip()
+
+    return await asyncio.wait_for(_invoke(), timeout=timeout_s)
 
 
 async def compose_invoice_caption(
@@ -128,7 +179,8 @@ async def compose_invoice_caption(
     amt = paise_to_rupees_str(total_paise)
     bal = paise_to_rupees_str(max(0, new_balance_paise))
 
-    if cfg.gemini_api_key:
+    if _can_invoke_llm_now(cfg):
+        _configure_adk_env(cfg)
         try:
             agent = build_invoice_composer_agent(cfg)
             text = await _run_adk_text(
@@ -177,7 +229,8 @@ async def draft_reorder_message(
     safe_sup = sanitize_untrusted_text(supplier_name, max_len=80)
     safe_item = sanitize_untrusted_text(item_name, max_len=80)
 
-    if cfg.gemini_api_key:
+    if _can_invoke_llm_now(cfg):
+        _configure_adk_env(cfg)
         try:
             agent = build_reorder_agent(cfg)
             text = await _run_adk_text(
@@ -242,4 +295,71 @@ def classify_feedback_deterministic(text: str) -> FeedbackDigest:
         category="other",
         summary=safe,
         action_item="Include in weekly shop owner summary.",
+    )
+
+
+async def generate_owner_daily_digest(
+    *,
+    shop_name: str,
+    total_due_paise: int,
+    due_customers_count: int,
+    top_debtor_name: str | None,
+    top_debtor_due_paise: int,
+    low_stock_names: list[str],
+    pending_approvals_count: int,
+    language: str = "en",
+    settings: Settings | None = None,
+) -> ShopDigestSummary:
+    """Generate a concise AI shop-owner tip & daily summary via ADK DigestAgent with deterministic fallback."""
+    cfg = settings or get_settings()
+    safe_shop = sanitize_untrusted_text(shop_name, max_len=80)
+    total_due_str = paise_to_rupees_str(total_due_paise)
+    top_due_str = paise_to_rupees_str(top_debtor_due_paise)
+    low_summary = ", ".join(low_stock_names[:3]) if low_stock_names else "none"
+
+    if _can_invoke_llm_now(cfg):
+        _configure_adk_env(cfg)
+        try:
+            agent = build_digest_agent(cfg)
+            prompt = (
+                f"Write a warm, plain-language 2-sentence daily shop assistant brief in {language} for {safe_shop}.\n"
+                f"- Total money to collect: {total_due_str} from {due_customers_count} customers\n"
+                f"- Top pending customer: {top_debtor_name or 'None'} ({top_due_str})\n"
+                f"- Running low items: {low_summary}\n"
+                f"- Waiting owner approvals: {pending_approvals_count}\n"
+                "End with one short practical next action."
+            )
+            text = await _run_adk_text(agent, prompt)
+            if text:
+                lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+                summary_line = lines[0]
+                action_line = lines[-1] if len(lines) > 1 else summary_line
+                return ShopDigestSummary(
+                    summary=summary_line,
+                    highlight_action=action_line,
+                    used_llm=True,
+                    language=language,
+                )
+        except Exception as exc:
+            logger.warning("adk_digest_agent_fallback", error=str(exc))
+
+    if pending_approvals_count > 0:
+        action = f"Review {pending_approvals_count} waiting approval{'s' if pending_approvals_count != 1 else ''}."
+    elif low_stock_names:
+        action = f"Restock {low_stock_names[0]} soon."
+    elif top_debtor_name and top_debtor_due_paise > 0:
+        action = f"Send a gentle payment reminder to {top_debtor_name} ({top_due_str})."
+    else:
+        action = "Everything looks clear for today."
+
+    summary = (
+        f"{total_due_str} to collect across {due_customers_count} "
+        f"customer{'s' if due_customers_count != 1 else ''}; "
+        f"{len(low_stock_names)} item{'s' if len(low_stock_names) != 1 else ''} running low."
+    )
+    return ShopDigestSummary(
+        summary=summary,
+        highlight_action=action,
+        used_llm=False,
+        language=language,
     )

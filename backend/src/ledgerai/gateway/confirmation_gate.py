@@ -28,8 +28,16 @@ _AFFIRMATIVE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _NEGATION_OR_CORRECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b(no|nope|nah|nahi|nahin|na|mat|nako|illa|illai|kadhu|ledu|beda|naa|cancel|stop|wait|ruko|change|make\s+it|instead|actually|wrong|galat)\b", re.I),
-    re.compile(r"(नहीं|ना|मत|रुको|बदलो|இல்லை|வேண்டாம்|వద్దు|కాదు|ಬೇಡ|इल्ल|नाही|নয়|না)"),
+    re.compile(
+        r"\b(no|nope|nah|nahi|nahin|na|mat|nako|illa|illai|kadhu|ledu|beda|naa|"
+        r"cancel|stop|wait|ruko|change|make\s+it|instead|actually|wrong|galat|"
+        r"badlo|badla|maathu|maarchu|badalisu|bodlao)\b",
+        re.I,
+    ),
+    re.compile(
+        r"(नहीं|ना|मत|रुको|बदलो|रद्द|இல்லை|வேண்டாம்|மாத்து|ரத்து|వద్దు|కాదు|మార్చు|రద్దు|"
+        r"ಬೇಡ|ಬದಲಿಸು|ರದ್ದು|इल्ल|नाही|बदला|নয়|না|বদলাও|বাতিল)"
+    ),
 )
 
 

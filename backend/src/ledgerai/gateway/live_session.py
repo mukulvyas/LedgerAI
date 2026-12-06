@@ -105,20 +105,33 @@ class GeminiLiveTransport(LiveModelTransport):
         self._ctx: Any = None
         self._session: Any = None
 
+    def _resolve_live_target(self) -> tuple[bool, str, str]:
+        """Return `(use_vertexai, location, live_model)` mapped cleanly for AI Studio vs Vertex AI."""
+        use_vertexai = not bool(self._settings.gemini_api_key) and bool(self._settings.google_cloud_project)
+        location = self._settings.google_cloud_location or "us-central1"
+        model = self._settings.gemini_live_model
+        if use_vertexai:
+            if location == "asia-south1":
+                location = "us-central1"
+            if model == "gemini-2.5-flash-native-audio-preview-12-2025":
+                model = "gemini-live-2.5-flash-native-audio"
+        return use_vertexai, location, model
+
     async def connect(self, *, system_prompt: str, mcp_tools: list[Any]) -> None:
         from google import genai
         from google.genai import types
 
+        use_vertexai, location, live_model = self._resolve_live_target()
         if self._settings.gemini_api_key:
             client = genai.Client(
                 api_key=self._settings.gemini_api_key,
                 http_options={"api_version": "v1beta"},
             )
-        elif self._settings.google_cloud_project:
+        elif use_vertexai:
             client = genai.Client(
                 vertexai=True,
                 project=self._settings.google_cloud_project,
-                location=self._settings.google_cloud_location,
+                location=location,
             )
         else:
             raise RuntimeError(
@@ -127,7 +140,8 @@ class GeminiLiveTransport(LiveModelTransport):
 
         declarations = []
         for tool in mcp_tools:
-            schema = _strip_server_fields_from_schema(getattr(tool, "inputSchema", {}) or {})
+            raw_schema = getattr(tool, "inputSchema", None) or getattr(tool, "input_schema", None) or {}
+            schema = _strip_server_fields_from_schema(raw_schema)
             declarations.append(
                 types.FunctionDeclaration(
                     name=tool.name,
@@ -138,8 +152,8 @@ class GeminiLiveTransport(LiveModelTransport):
 
         vad = types.AutomaticActivityDetection(
             disabled=False,
-            start_of_speech_sensitivity=self._settings.live_start_of_speech_sensitivity,  # type: ignore[arg-type]
-            end_of_speech_sensitivity=self._settings.live_end_of_speech_sensitivity,  # type: ignore[arg-type]
+            start_of_speech_sensitivity=self._settings.live_start_of_speech_sensitivity,
+            end_of_speech_sensitivity=self._settings.live_end_of_speech_sensitivity,
             prefix_padding_ms=self._settings.live_prefix_padding_ms,
             silence_duration_ms=self._settings.live_silence_duration_ms,
         )
@@ -166,7 +180,7 @@ class GeminiLiveTransport(LiveModelTransport):
             )
 
         config = types.LiveConnectConfig(**config_kwargs)
-        self._ctx = client.aio.live.connect(model=self._settings.gemini_live_model, config=config)
+        self._ctx = client.aio.live.connect(model=live_model, config=config)
         self._session = await self._ctx.__aenter__()
 
     async def send_audio(self, pcm16_16khz: bytes) -> None:
@@ -195,60 +209,59 @@ class GeminiLiveTransport(LiveModelTransport):
         await self._session.send_tool_response(function_responses=fn_responses)
 
     async def receive_events(self) -> AsyncIterator[LiveServerEvent]:
-        if self._session is None:
-            return
-        async for msg in self._session.receive():
-            usage = getattr(msg, "usage_metadata", None)
-            if usage is not None:
-                yield LiveServerEvent(
-                    kind="usage",
-                    input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
-                    output_tokens=int(getattr(usage, "response_token_count", 0) or 0),
-                )
-
-            tool_call = getattr(msg, "tool_call", None)
-            if tool_call and getattr(tool_call, "function_calls", None):
-                calls = [
-                    LiveToolCall(
-                        call_id=str(fc.id or ""),
-                        name=str(fc.name),
-                        args=dict(fc.args or {}),
+        while self._session is not None:
+            async for msg in self._session.receive():
+                usage = getattr(msg, "usage_metadata", None)
+                if usage is not None:
+                    yield LiveServerEvent(
+                        kind="usage",
+                        input_tokens=int(getattr(usage, "prompt_token_count", 0) or 0),
+                        output_tokens=int(getattr(usage, "response_token_count", 0) or 0),
                     )
-                    for fc in tool_call.function_calls
-                ]
-                yield LiveServerEvent(kind="tool_call", tool_calls=calls)
 
-            sc = getattr(msg, "server_content", None)
-            if sc is None:
-                continue
-            if getattr(sc, "interrupted", False):
-                yield LiveServerEvent(kind="interrupted")
+                tool_call = getattr(msg, "tool_call", None)
+                if tool_call and getattr(tool_call, "function_calls", None):
+                    calls = [
+                        LiveToolCall(
+                            call_id=str(fc.id or ""),
+                            name=str(fc.name),
+                            args=dict(fc.args or {}),
+                        )
+                        for fc in tool_call.function_calls
+                    ]
+                    yield LiveServerEvent(kind="tool_call", tool_calls=calls)
 
-            in_tx = getattr(sc, "input_transcription", None)
-            if in_tx and getattr(in_tx, "text", None):
-                yield LiveServerEvent(
-                    kind="input_transcript",
-                    text=str(in_tx.text),
-                    is_final=bool(getattr(in_tx, "finished", True)),
-                )
+                sc = getattr(msg, "server_content", None)
+                if sc is None:
+                    continue
+                if getattr(sc, "interrupted", False):
+                    yield LiveServerEvent(kind="interrupted")
 
-            out_tx = getattr(sc, "output_transcription", None)
-            if out_tx and getattr(out_tx, "text", None):
-                yield LiveServerEvent(
-                    kind="output_transcript",
-                    text=str(out_tx.text),
-                    is_final=bool(getattr(out_tx, "finished", True)),
-                )
+                in_tx = getattr(sc, "input_transcription", None)
+                if in_tx and getattr(in_tx, "text", None):
+                    yield LiveServerEvent(
+                        kind="input_transcript",
+                        text=str(in_tx.text),
+                        is_final=bool(getattr(in_tx, "finished", True)),
+                    )
 
-            model_turn = getattr(sc, "model_turn", None)
-            if model_turn and getattr(model_turn, "parts", None):
-                for part in model_turn.parts:
-                    inline = getattr(part, "inline_data", None)
-                    if inline and getattr(inline, "data", None):
-                        yield LiveServerEvent(kind="audio", audio_pcm=bytes(inline.data))
+                out_tx = getattr(sc, "output_transcription", None)
+                if out_tx and getattr(out_tx, "text", None):
+                    yield LiveServerEvent(
+                        kind="output_transcript",
+                        text=str(out_tx.text),
+                        is_final=bool(getattr(out_tx, "finished", True)),
+                    )
 
-            if getattr(sc, "turn_complete", False):
-                yield LiveServerEvent(kind="turn_complete")
+                model_turn = getattr(sc, "model_turn", None)
+                if model_turn and getattr(model_turn, "parts", None):
+                    for part in model_turn.parts:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            yield LiveServerEvent(kind="audio", audio_pcm=bytes(inline.data))
+
+                if getattr(sc, "turn_complete", False):
+                    yield LiveServerEvent(kind="turn_complete")
 
     async def close(self) -> None:
         if self._ctx is not None:
@@ -380,11 +393,63 @@ class VoiceSessionCoordinator:
         self.gate.evaluate_user_transcript(safe)
         await self.transport.send_text(safe)
 
+    async def handle_ui_cancel(self) -> None:
+        """Clear any pending un-saved proposal when user taps Cancel or cancels by voice."""
+        self.active_proposal = None
+        self.gate.active = None
+        await self.on_client_event({"type": "proposal_cancelled"})
+
     async def handle_ui_confirm(self, proposal_id: str | None = None) -> dict[str, Any]:
-        """Handle explicit UI 'Yes, save it' button tap."""
-        token = self.gate.confirm_via_ui_tap(proposal_id=proposal_id)
-        target_id = proposal_id or (self.gate.active.proposal_id if self.gate.active else "")
+        """Handle explicit UI 'Yes, save it' button tap with strict G4 owner approval."""
         assert self._mcp_client is not None
+        target_id = proposal_id or (self.gate.active.proposal_id if self.gate.active else "")
+        if self.active_proposal and self.active_proposal.get("requires_owner_approval"):
+            actor = await self.runtime.repo.get_user(self.actor_user_id)
+            if actor is None or actor.role.value != "owner":
+                apr_res = await self._mcp_client.call_tool(
+                    "request_owner_approval",
+                    {
+                        "proposal_id": target_id,
+                        "reason": str(
+                            self.active_proposal.get("policy_reason") or "Credit limit exceeded"
+                        ),
+                        "shop_id": self.shop_id,
+                        "actor_user_id": self.actor_user_id,
+                        "session_id": self.session_id,
+                    },
+                )
+                apr_data = apr_res.structured_content or {}
+                if apr_res.is_error:
+                    err_text = apr_res.content[0].text if apr_res.content else "Approval request failed"  # type: ignore[union-attr]
+                    await self.on_client_event({"type": "error", "message": err_text})
+                    return {"error": err_text}
+                await self.on_client_event({"type": "waiting_approval", "approval": apr_data})
+                await self._emit_timeline()
+                return dict(apr_data)
+
+            # Owner in-session confirmation: create and owner-decide ApprovalRecord before commit
+            existing_apr = await self.runtime.repo.get_approval_by_proposal(self.shop_id, target_id)
+            if existing_apr is None:
+                apr_res = await self.runtime.request_owner_approval(
+                    proposal_id=target_id,
+                    reason=str(self.active_proposal.get("policy_reason") or "Credit limit exceeded"),
+                    shop_id=self.shop_id,
+                    actor_user_id=self.actor_user_id,
+                    session_id=self.session_id,
+                )
+                apr_id = apr_res.approval_id
+            else:
+                apr_id = existing_apr.approval_id
+            await self.runtime.process_owner_approval_decision(
+                shop_id=self.shop_id,
+                approval_id=apr_id,
+                actor_user_id=self.actor_user_id,
+                approve=True,
+                via="in_app_voice",
+                session_id=self.session_id,
+            )
+
+        token = self.gate.confirm_via_ui_tap(proposal_id=proposal_id)
         res = await self._mcp_client.call_tool(
             "commit_transaction",
             {
@@ -426,6 +491,8 @@ class VoiceSessionCoordinator:
         args["shop_id"] = self.shop_id
         args["actor_user_id"] = self.actor_user_id
         args["session_id"] = self.session_id
+        if call.name == "propose_transaction" and not args.get("language"):
+            args["language"] = self.language
 
         if call.name == "commit_transaction":
             proposal_id = str(args.get("proposal_id", ""))
@@ -534,6 +601,10 @@ class VoiceSessionCoordinator:
                 await self.on_client_event(
                     {"type": "output_transcript", "text": ev.text, "is_final": ev.is_final}
                 )
+            elif ev.kind == "proposal_cancelled":
+                self.active_proposal = None
+                self.gate.active = None
+                await self.on_client_event({"type": "proposal_cancelled"})
             elif ev.kind == "tool_call":
                 responses = []
                 for call in ev.tool_calls:

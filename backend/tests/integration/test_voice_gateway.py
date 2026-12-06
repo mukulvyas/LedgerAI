@@ -16,6 +16,9 @@ def _make_test_app(tmp_path: Path) -> tuple[Any, FakeLiveTransport, InMemoryLedg
     repo = InMemoryLedgerRepository()
     messaging = MockMessagingProvider()
     settings = Settings(
+        _env_file=None,
+        gemini_api_key="",
+        google_cloud_project="",
         confirm_token_secret="ws-test-confirm-secret",
         approval_signing_secret="ws-test-approval-secret",
         whatsapp_verify_token="test-verify-tok",

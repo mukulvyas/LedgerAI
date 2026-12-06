@@ -16,6 +16,7 @@ from ledgerai.domain.models import (
     StockMovement,
     Supplier,
     User,
+    phones_match,
 )
 from ledgerai.repositories.base import LedgerRepository
 
@@ -48,16 +49,44 @@ class InMemoryLedgerRepository(LedgerRepository):
         self.shops[shop.shop_id] = shop.model_copy(deep=True)
         return shop
 
+    async def get_shop_by_invite_code(self, invite_code: str) -> Shop | None:
+        code = invite_code.strip().replace("-", "").upper()
+        if not code:
+            return None
+        for s in self.shops.values():
+            if s.invite_code.strip().replace("-", "").upper() == code:
+                return s.model_copy(deep=True)
+        return None
+
     async def get_user(self, user_id: str) -> User | None:
         u = self.users.get(user_id)
         return u.model_copy(deep=True) if u else None
 
     async def get_user_by_phone(self, shop_id: str, phone: str) -> User | None:
-        norm = phone.strip().replace(" ", "")
         for u in self.users.values():
-            if u.shop_id == shop_id and u.phone.strip().replace(" ", "") == norm:
+            if u.shop_id == shop_id and phones_match(u.phone, phone):
                 return u.model_copy(deep=True)
         return None
+
+    async def find_user_by_phone(self, phone: str) -> User | None:
+        for u in self.users.values():
+            if phones_match(u.phone, phone):
+                return u.model_copy(deep=True)
+        return None
+
+    async def find_user_by_email(self, email: str) -> User | None:
+        target = email.strip().lower()
+        if not target:
+            return None
+        for u in self.users.values():
+            if u.email.strip().lower() == target:
+                return u.model_copy(deep=True)
+        return None
+
+    async def list_shop_users(self, shop_id: str) -> list[User]:
+        users = [u.model_copy(deep=True) for u in self.users.values() if u.shop_id == shop_id]
+        users.sort(key=lambda u: (0 if u.role.value == "owner" else 1, u.name.lower()))
+        return users
 
     async def upsert_user(self, user: User) -> User:
         self.users[user.user_id] = user.model_copy(deep=True)
@@ -221,6 +250,12 @@ class InMemoryLedgerRepository(LedgerRepository):
         a = self.approvals.get((shop_id, approval_id))
         return a.model_copy(deep=True) if a else None
 
+    async def find_approval_by_id(self, approval_id: str) -> ApprovalRecord | None:
+        for (_sid, aid), a in self.approvals.items():
+            if aid == approval_id:
+                return a.model_copy(deep=True)
+        return None
+
     async def get_approval_by_proposal(
         self, shop_id: str, proposal_id: str
     ) -> ApprovalRecord | None:
@@ -265,6 +300,16 @@ class InMemoryLedgerRepository(LedgerRepository):
     async def get_invoice(self, shop_id: str, invoice_id: str) -> InvoiceRecord | None:
         inv = self.invoices.get((shop_id, invoice_id))
         return inv.model_copy(deep=True) if inv else None
+
+    async def find_invoice_by_whatsapp_message_id(
+        self, message_id: str
+    ) -> InvoiceRecord | None:
+        if not message_id:
+            return None
+        for inv in self.invoices.values():
+            if inv.whatsapp_message_id == message_id:
+                return inv.model_copy(deep=True)
+        return None
 
     async def save_po_draft(self, po: PurchaseOrderDraft) -> PurchaseOrderDraft:
         self.po_drafts[(po.shop_id, po.po_id)] = po.model_copy(deep=True)

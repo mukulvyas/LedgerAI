@@ -10,7 +10,7 @@ COPY backend /app/backend
 COPY prompts /app/prompts
 
 WORKDIR /app/backend
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir -e .
 
 ENV APP_HOST=0.0.0.0
 ENV APP_PORT=8000

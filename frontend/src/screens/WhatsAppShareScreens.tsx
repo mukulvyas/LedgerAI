@@ -48,7 +48,7 @@ export const WhatsAppShareSheet: React.FC = () => {
           include_voice_summary: includeVoiceNote,
           note: customNote,
         }),
-      }).catch(() => null);
+      });
       navigate(`/ledger/${encodeURIComponent(partyId || "")}/share/success`, {
         state: {
           msgLang,

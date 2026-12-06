@@ -1,4 +1,6 @@
 """Pydantic v2 domain models for LedgerAI. Every persisted record carries `shop_id`."""
+import re
+import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -6,6 +8,8 @@ from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+
+_INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 def utc_now() -> datetime:
@@ -16,6 +20,30 @@ def utc_now() -> datetime:
 def new_id(prefix: str) -> str:
     """Generate a prefixed unique ID."""
     return f"{prefix}_{uuid4().hex[:12]}"
+
+
+def generate_invite_code(length: int = 6) -> str:
+    """Generate a human-friendly uppercase shop invite code."""
+    return "".join(secrets.choice(_INVITE_ALPHABET) for _ in range(length))
+
+
+def normalize_phone(phone: str) -> str:
+    """Strip formatting spaces/hyphens from a phone number while keeping leading +."""
+    cleaned = re.sub(r"[\s\-().]", "", (phone or "").strip())
+    return cleaned
+
+
+def phones_match(a: str, b: str) -> bool:
+    """Return True if two phone strings match exactly or by last 10 digits."""
+    na = normalize_phone(a)
+    nb = normalize_phone(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    da = "".join(ch for ch in na if ch.isdigit())
+    db = "".join(ch for ch in nb if ch.isdigit())
+    return len(da) >= 10 and len(db) >= 10 and da[-10:] == db[-10:]
 
 
 class Role(StrEnum):
@@ -58,6 +86,7 @@ class Shop(BaseModel):
     invoice_prefix: str = "INV"
     next_invoice_seq: int = 1
     allow_negative_stock: bool = False
+    invite_code: str = Field(default_factory=generate_invite_code)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -69,6 +98,7 @@ class User(BaseModel):
     role: Role
     language: str = "en"
     email: str = ""
+    is_active: bool = True
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -157,6 +187,7 @@ class Proposal(BaseModel):
     language: str = "en"
     payload_hash: str
     duplicate_of_entry_id: str | None = None
+    replaces_entry_id: str | None = None
     committed: bool = False
     created_at: datetime = Field(default_factory=utc_now)
     expires_at: datetime

@@ -35,6 +35,39 @@ def _ensure_firebase_initialized(settings: Settings) -> Any:
     return _FIREBASE_APP
 
 
+def decode_firebase_id_token(token: str, settings: Settings) -> dict[str, Any]:
+    """Verify and decode a Firebase ID token using the configured Firebase project."""
+    try:
+        _ensure_firebase_initialized(settings)
+        from firebase_admin import auth as fb_auth
+
+        return dict(fb_auth.verify_id_token(token))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Firebase ID token",
+        ) from exc
+
+
+async def resolve_firebase_user(
+    *,
+    decoded: dict[str, Any],
+    repo: LedgerRepository,
+) -> User | None:
+    """Resolve an existing shop user from Firebase uid, phone_number, or email."""
+    uid = str(decoded.get("uid", ""))
+    user = await repo.get_user(uid) if uid else None
+    if user is None:
+        phone = str(decoded.get("phone_number", "")).strip()
+        if phone:
+            user = await repo.find_user_by_phone(phone)
+    if user is None:
+        email = str(decoded.get("email", "")).strip()
+        if email:
+            user = await repo.find_user_by_email(email)
+    return user
+
+
 async def verify_bearer_token(
     *,
     token: str,
@@ -53,6 +86,11 @@ async def verify_bearer_token(
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Unknown mock user {user_id}"
             )
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your access was removed by the shop owner.",
+            )
         return AuthenticatedActor(
             user_id=user.user_id,
             shop_id=user.shop_id,
@@ -62,20 +100,15 @@ async def verify_bearer_token(
         )
 
     if settings.auth_mode == "firebase":
-        try:
-            _ensure_firebase_initialized(settings)
-            from firebase_admin import auth as fb_auth
-
-            decoded = fb_auth.verify_id_token(raw)
-        except Exception as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid Firebase ID token",
-            ) from exc
-
+        decoded = decode_firebase_id_token(raw, settings)
         uid = str(decoded.get("uid", ""))
-        user = await repo.get_user(uid)
+        user = await resolve_firebase_user(decoded=decoded, repo=repo)
         if user is not None:
+            if not user.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your access was removed by the shop owner.",
+                )
             return AuthenticatedActor(
                 user_id=user.user_id,
                 shop_id=user.shop_id,

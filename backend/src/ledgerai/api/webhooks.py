@@ -65,11 +65,15 @@ async def whatsapp_events(
             approval_id = ev["approval_id"]
             from_phone = ev["from_phone"]
             approve = ev["action"] == "approve"
-            # Locate approval across shops (in demo single shop or lookup)
-            shop_id = request.query_params.get("shop_id", "shop_sri_lakshmi")
-            approval = await container.repo.get_approval(shop_id, approval_id)
+            req_shop_id = request.query_params.get("shop_id")
+            approval = (
+                await container.repo.get_approval(req_shop_id, approval_id)
+                if req_shop_id
+                else await container.repo.find_approval_by_id(approval_id)
+            )
             if approval is None:
                 continue
+            shop_id = approval.shop_id
             user = await container.repo.get_user_by_phone(shop_id, from_phone)
             if user is None and not from_phone.startswith("+"):
                 user = await container.repo.get_user_by_phone(shop_id, f"+{from_phone}")
@@ -116,5 +120,26 @@ async def whatsapp_events(
                 },
             )
             processed.append({"approval_id": approval_id, "status": updated.status.value})
+        elif ev["kind"] == "status":
+            msg_id = ev.get("message_id", "")
+            new_status = ev.get("status", "")
+            if msg_id and new_status:
+                inv = await container.repo.find_invoice_by_whatsapp_message_id(msg_id)
+                if inv is not None:
+                    inv.whatsapp_status = new_status
+                    await container.repo.save_invoice(inv)
+                    await container.broadcast_shop_event(
+                        inv.shop_id,
+                        {
+                            "type": "invoice_status",
+                            "invoice_id": inv.invoice_id,
+                            "entry_id": inv.entry_id,
+                            "invoice_number": inv.invoice_number,
+                            "whatsapp_status": new_status,
+                        },
+                    )
+                    processed.append(
+                        {"invoice_id": inv.invoice_id, "whatsapp_status": new_status}
+                    )
 
     return {"status": "ok", "processed": processed}

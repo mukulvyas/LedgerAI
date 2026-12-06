@@ -18,6 +18,7 @@ from ledgerai.domain.models import (
     StockMovement,
     Supplier,
     User,
+    phones_match,
 )
 from ledgerai.repositories.base import LedgerRepository
 
@@ -39,18 +40,50 @@ class FirestoreLedgerRepository(LedgerRepository):
         await self._db.collection("shops").document(shop.shop_id).set(shop.model_dump(mode="json"))
         return shop
 
+    async def get_shop_by_invite_code(self, invite_code: str) -> Shop | None:
+        code = invite_code.strip().replace("-", "").upper()
+        if not code:
+            return None
+        async for doc in self._db.collection("shops").stream():
+            s = Shop.model_validate(doc.to_dict())
+            if s.invite_code.strip().replace("-", "").upper() == code:
+                return s
+        return None
+
     async def get_user(self, user_id: str) -> User | None:
         snap = await self._db.collection("users").document(user_id).get()
         return User.model_validate(snap.to_dict()) if snap.exists else None
 
     async def get_user_by_phone(self, shop_id: str, phone: str) -> User | None:
-        norm = phone.strip().replace(" ", "")
         docs = self._db.collection("users").where("shop_id", "==", shop_id).stream()
         async for doc in docs:
             u = User.model_validate(doc.to_dict())
-            if u.phone.strip().replace(" ", "") == norm:
+            if phones_match(u.phone, phone):
                 return u
         return None
+
+    async def find_user_by_phone(self, phone: str) -> User | None:
+        async for doc in self._db.collection("users").stream():
+            u = User.model_validate(doc.to_dict())
+            if phones_match(u.phone, phone):
+                return u
+        return None
+
+    async def find_user_by_email(self, email: str) -> User | None:
+        target = email.strip().lower()
+        if not target:
+            return None
+        async for doc in self._db.collection("users").stream():
+            u = User.model_validate(doc.to_dict())
+            if u.email.strip().lower() == target:
+                return u
+        return None
+
+    async def list_shop_users(self, shop_id: str) -> list[User]:
+        docs = self._db.collection("users").where("shop_id", "==", shop_id).stream()
+        users = [User.model_validate(doc.to_dict()) async for doc in docs]
+        users.sort(key=lambda u: (0 if u.role.value == "owner" else 1, u.name.lower()))
+        return users
 
     async def upsert_user(self, user: User) -> User:
         await self._db.collection("users").document(user.user_id).set(user.model_dump(mode="json"))
@@ -251,6 +284,12 @@ class FirestoreLedgerRepository(LedgerRepository):
         snap = await self._shop_col(shop_id, "approvals").document(approval_id).get()
         return ApprovalRecord.model_validate(snap.to_dict()) if snap.exists else None
 
+    async def find_approval_by_id(self, approval_id: str) -> ApprovalRecord | None:
+        q = self._db.collection_group("approvals").where("approval_id", "==", approval_id).limit(1)
+        async for d in q.stream():
+            return ApprovalRecord.model_validate(d.to_dict())
+        return None
+
     async def get_approval_by_proposal(
         self, shop_id: str, proposal_id: str
     ) -> ApprovalRecord | None:
@@ -300,6 +339,20 @@ class FirestoreLedgerRepository(LedgerRepository):
     async def get_invoice(self, shop_id: str, invoice_id: str) -> InvoiceRecord | None:
         snap = await self._shop_col(shop_id, "invoices").document(invoice_id).get()
         return InvoiceRecord.model_validate(snap.to_dict()) if snap.exists else None
+
+    async def find_invoice_by_whatsapp_message_id(
+        self, message_id: str
+    ) -> InvoiceRecord | None:
+        if not message_id:
+            return None
+        q = (
+            self._db.collection_group("invoices")
+            .where("whatsapp_message_id", "==", message_id)
+            .limit(1)
+        )
+        async for d in q.stream():
+            return InvoiceRecord.model_validate(d.to_dict())
+        return None
 
     async def save_po_draft(self, po: PurchaseOrderDraft) -> PurchaseOrderDraft:
         await self._shop_col(po.shop_id, "purchase_orders").document(po.po_id).set(

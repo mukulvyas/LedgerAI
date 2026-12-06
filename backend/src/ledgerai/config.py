@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     confirm_token_ttl_seconds: int = 60
     approval_ttl_seconds: int = 1800
     duplicate_window_seconds: int = 180
-    undo_window_seconds: int = 30
+    undo_window_seconds: int = 1800
     sanity_max_qty: float = 10000.0
     sanity_max_amount_paise: int = 50_000_000  # ₹5,00,000
 

@@ -112,6 +112,16 @@ class WhatsAppCloudProvider(MessagingProvider):
             "Content-Type": "application/json",
         }
 
+    @staticmethod
+    def _needs_template_fallback(resp: httpx.Response) -> bool:
+        if resp.status_code not in {400, 403}:
+            return False
+        text = resp.text.lower()
+        return any(
+            marker in text
+            for marker in ("131047", "131026", "re-engagement", "24 hour", "outside the allowed window")
+        )
+
     async def send_owner_approval_request(
         self,
         *,
@@ -154,6 +164,42 @@ class WhatsAppCloudProvider(MessagingProvider):
             resp = await client.post(
                 f"{self._base_url}/messages", headers=self._headers(), json=body
             )
+            if self._needs_template_fallback(resp) and self._settings.whatsapp_approval_template:
+                template_body = {
+                    "messaging_product": "whatsapp",
+                    "to": to_digits,
+                    "type": "template",
+                    "template": {
+                        "name": self._settings.whatsapp_approval_template,
+                        "language": {"code": "en"},
+                        "components": [
+                            {
+                                "type": "body",
+                                "parameters": [
+                                    {"type": "text", "text": approval.party_name},
+                                    {"type": "text", "text": paise_to_rupees_str(approval.amount_paise)},
+                                    {"type": "text", "text": paise_to_rupees_str(approval.over_limit_paise)},
+                                    {"type": "text", "text": approval.approval_id},
+                                ],
+                            },
+                            {
+                                "type": "button",
+                                "sub_type": "quick_reply",
+                                "index": "0",
+                                "parameters": [{"type": "payload", "payload": f"APPROVE:{approval.approval_id}"}],
+                            },
+                            {
+                                "type": "button",
+                                "sub_type": "quick_reply",
+                                "index": "1",
+                                "parameters": [{"type": "payload", "payload": f"REJECT:{approval.approval_id}"}],
+                            },
+                        ],
+                    },
+                }
+                resp = await client.post(
+                    f"{self._base_url}/messages", headers=self._headers(), json=template_body
+                )
             resp.raise_for_status()
             data = resp.json()
             msg_id = data.get("messages", [{}])[0].get("id", "")
@@ -176,6 +222,7 @@ class WhatsAppCloudProvider(MessagingProvider):
         to_digits = "".join(ch for ch in customer_phone if ch.isdigit())
         async with httpx.AsyncClient(timeout=20.0) as client:
             media_payload: dict[str, Any]
+            media_id: str | None = None
             if pdf_path.is_file():
                 upload_resp = await client.post(
                     f"{self._base_url}/media",
@@ -206,6 +253,37 @@ class WhatsAppCloudProvider(MessagingProvider):
             resp = await client.post(
                 f"{self._base_url}/messages", headers=self._headers(), json=body
             )
+            if self._needs_template_fallback(resp) and self._settings.whatsapp_invoice_template:
+                doc_param: dict[str, Any] = (
+                    {"id": media_id, "filename": f"{invoice_number}.pdf"}
+                    if media_id
+                    else {"link": pdf_url, "filename": f"{invoice_number}.pdf"}
+                )
+                template_body = {
+                    "messaging_product": "whatsapp",
+                    "to": to_digits,
+                    "type": "template",
+                    "template": {
+                        "name": self._settings.whatsapp_invoice_template,
+                        "language": {"code": "en"},
+                        "components": [
+                            {
+                                "type": "header",
+                                "parameters": [{"type": "document", "document": doc_param}],
+                            },
+                            {
+                                "type": "body",
+                                "parameters": [
+                                    {"type": "text", "text": invoice_number},
+                                    {"type": "text", "text": caption[:512]},
+                                ],
+                            },
+                        ],
+                    },
+                }
+                resp = await client.post(
+                    f"{self._base_url}/messages", headers=self._headers(), json=template_body
+                )
             resp.raise_for_status()
             data = resp.json()
             msg_id = data.get("messages", [{}])[0].get("id", "")

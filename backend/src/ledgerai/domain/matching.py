@@ -15,12 +15,16 @@ _UNIT_MAP: dict[str, str] = {
     "kilogram": "kg",
     "kilograms": "kg",
     "किलो": "kg",
+    "किलोग्राम": "kg",
     "किग्रा": "kg",
     "கிலோ": "kg",
     "కిలో": "kg",
+    "కిలోలు": "kg",
     "ಕೆಜಿ": "kg",
+    "ಕಿಲೋ": "kg",
     "किग्रॅ": "kg",
     "কেজি": "kg",
+    "কিলো": "kg",
     "l": "litre",
     "ltr": "litre",
     "litre": "litre",
@@ -31,6 +35,7 @@ _UNIT_MAP: dict[str, str] = {
     "लिटर": "litre",
     "லிட்டர்": "litre",
     "లీటర్": "litre",
+    "లీటర్లు": "litre",
     "ಲೀಟರ್": "litre",
     "লিটার": "litre",
     "bag": "bag",
@@ -92,6 +97,23 @@ def _phonetic_skeleton(text: str) -> str:
     return s
 
 
+_GENERIC_PARTY_TOKENS = frozenset(
+    {
+        "stores",
+        "store",
+        "traders",
+        "trader",
+        "kirana",
+        "provision",
+        "provisions",
+        "mart",
+        "shop",
+        "enterprises",
+        "enterprise",
+    }
+)
+
+
 def _score_candidate(query: str, target: str) -> float:
     q = _normalize_text(query)
     t = _normalize_text(target)
@@ -99,18 +121,25 @@ def _score_candidate(query: str, target: str) -> float:
         return 0.0
     if q == t:
         return 1.0
-    if t.startswith(q) or q in t.split():
+    if len(q) >= 3 and (t.startswith(q) or q in t.split()):
         # Strong prefix / token match (e.g. "Ramesh" matching "Ramesh Naidu" and "Ramesh Traders")
         return 0.88
-    seq = SequenceMatcher(None, q, t).ratio()
-    p_q = _phonetic_skeleton(q)
-    p_t = _phonetic_skeleton(t)
+    q_distinct = [tok for tok in q.split() if tok not in _GENERIC_PARTY_TOKENS]
+    t_distinct = [tok for tok in t.split() if tok not in _GENERIC_PARTY_TOKENS]
+    q_core = " ".join(q_distinct) if q_distinct else q
+    t_core = " ".join(t_distinct) if t_distinct else t
+    seq = SequenceMatcher(None, q_core, t_core).ratio()
+    p_q = _phonetic_skeleton(q_core)
+    p_t = _phonetic_skeleton(t_core)
     if p_q and p_q == p_t:
         return 0.94
     phon = SequenceMatcher(None, p_q, p_t).ratio()
-    token_best = max((SequenceMatcher(None, q, tok).ratio() for tok in t.split()), default=0.0)
+    token_best = max(
+        (SequenceMatcher(None, q_core, tok).ratio() for tok in t_distinct),
+        default=0.0,
+    )
     phon_token_best = max(
-        (SequenceMatcher(None, p_q, _phonetic_skeleton(tok)).ratio() for tok in t.split()),
+        (SequenceMatcher(None, p_q, _phonetic_skeleton(tok)).ratio() for tok in t_distinct),
         default=0.0,
     )
     return round(max(seq, phon * 0.96, token_best * 0.9, phon_token_best * 0.88), 4)

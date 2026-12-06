@@ -9,6 +9,7 @@ test("phone OTP login, 3-step setup, Staff vs Owner homes, Ledger, Stock, and Mo
   await expect(page.getByText("LedgerAI")).toBeVisible();
   await expect(page.getByText("Speak. It's recorded.")).toBeVisible();
 
+  await page.getByRole("button", { name: /Try Demo Shop/i }).click();
   await page.getByRole("button", { name: /Continue with Phone Number/i }).click();
   await page.getByRole("button", { name: /Auto-fill/i }).click();
   await page.getByRole("button", { name: /Verify OTP & Sign In/i }).click();
@@ -53,6 +54,15 @@ test("phone OTP login, 3-step setup, Staff vs Owner homes, Ledger, Stock, and Mo
   await expect(page.getByText("Ramesh Naidu").first()).toBeVisible();
   await expect(page.getByText(/of credit limit used/i).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Remind" }).first()).toBeVisible();
+
+  // Check Manual Entry (+ New Entry) with New Customer & blank optional WhatsApp number
+  await page.getByRole("button", { name: /\+ New Entry/i }).click();
+  await expect(page.getByRole("dialog", { name: "Manual Ledger Entry" })).toBeVisible();
+  await page.getByRole("button", { name: /\+ New Customer/i }).click();
+  await page.getByPlaceholder("Customer name (required)").fill("Kavitha Stores");
+  await page.getByLabel("Quantity").first().fill("2");
+  await page.getByRole("button", { name: "Save Entry" }).click();
+  await expect(page.getByText("Kavitha Stores").first()).toBeVisible();
 
   // Check Stock tab: Running low, stock-level bars, fixed plurals
   await page.getByRole("link", { name: "Stock" }).click();

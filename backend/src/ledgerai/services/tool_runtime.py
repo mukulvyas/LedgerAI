@@ -1,11 +1,14 @@
-"""Tool runtime implementing all 11 LedgerAI domain tools with strict guardrails."""
+"""Tool runtime implementing LedgerAI domain tools with strict guardrails."""
+import re
 import tempfile
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
+from ledgerai.agents.backoffice import compose_invoice_caption
 from ledgerai.config import Settings, get_settings
 from ledgerai.domain.approvals import (
     create_approval_request,
@@ -29,7 +32,9 @@ from ledgerai.domain.models import (
     ApprovalRecord,
     AuditLogEntry,
     InvoiceRecord,
+    Item,
     LedgerEntry,
+    Party,
     PolicyStatus,
     Proposal,
     ProposalLineInput,
@@ -39,6 +44,8 @@ from ledgerai.domain.models import (
     StockMovement,
     TransactionType,
     User,
+    new_id,
+    utc_now,
 )
 from ledgerai.domain.money import paise_to_rupees_str
 from ledgerai.domain.policy_engine import evaluate_proposal
@@ -48,6 +55,16 @@ from ledgerai.guardrails.tokens import verify_confirm_token
 from ledgerai.integrations.invoice_pdf import generate_gst_invoice_pdf
 from ledgerai.integrations.whatsapp import MessagingProvider
 from ledgerai.repositories.base import LedgerRepository
+
+
+class CreatePartyResult(BaseModel):
+    party_id: str
+    name: str
+    phone: str = ""
+    address: str = ""
+    credit_limit_paise: int
+    language: str
+    already_existed: bool = False
 
 
 class ResolveItemsQuery(BaseModel):
@@ -95,6 +112,7 @@ class ProposeTransactionResult(BaseModel):
     payload_hash: str
     can_commit_with_user_yes: bool
     requires_owner_approval: bool
+    replaces_entry_id: str | None = None
 
 
 class CommitTransactionResult(BaseModel):
@@ -205,6 +223,50 @@ class LedgerToolRuntime:
             )
         )
 
+    async def _resolve_sku(
+        self,
+        *,
+        sku: str,
+        shop_id: str,
+        items_by_sku: dict[str, Item] | None = None,
+        unit_hint: str | None = None,
+    ) -> Item:
+        """Resolve an exact or guessed SKU string against the shop's catalog."""
+        if items_by_sku is None:
+            catalog = await self.repo.list_items(shop_id)
+            items_by_sku = {i.sku: i for i in catalog}
+
+        raw = sku.strip()
+        if raw in items_by_sku:
+            return items_by_sku[raw]
+        upper = raw.upper()
+        if upper in items_by_sku:
+            return items_by_sku[upper]
+
+        cleaned = re.sub(r"[_-]+", " ", raw)
+        cleaned = re.sub(r"^\s*sku\s+", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(
+            r"\b\d+(?:\.\d+)?\s*(?:kg|g|gm|gms|l|ltr|litre|litres|ml|pc|pcs|bag|pack)\b",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        ).strip()
+        catalog_list = list(items_by_sku.values())
+        if cleaned and catalog_list:
+            res = resolve_item_candidates(cleaned, catalog_list, unit_hint=unit_hint)
+            if res.resolved_sku and res.resolved_sku in items_by_sku:
+                return items_by_sku[res.resolved_sku]
+            if len(res.candidates) == 1 and res.candidates[0].score >= 0.72:
+                cand_sku = res.candidates[0].sku
+                if cand_sku in items_by_sku:
+                    return items_by_sku[cand_sku]
+
+        available = ", ".join(f"{it.sku} ({it.name})" for it in catalog_list[:10])
+        raise KeyError(
+            f"Unknown SKU '{sku}' in shop {shop_id}. "
+            f"Call resolve_items first and use one of the exact shop SKUs: {available}"
+        )
+
     async def resolve_party(
         self,
         *,
@@ -235,6 +297,83 @@ class LedgerToolRuntime:
             detail=detail,
         )
         return result
+
+    async def create_party(
+        self,
+        *,
+        name: str,
+        shop_id: str,
+        actor_user_id: str,
+        phone: str = "",
+        address: str = "",
+        credit_limit_paise: int = 500_000,
+        language: str = "en",
+        session_id: str = "default",
+    ) -> CreatePartyResult:
+        """Create a new customer account (phone/WhatsApp number is optional)."""
+        actor = await self._require_shop_actor(shop_id, actor_user_id)
+        safe_name = sanitize_untrusted_text(name, max_len=100).strip()
+        if not safe_name:
+            raise ValueError("Customer name cannot be empty")
+        clean_phone = sanitize_untrusted_text(phone, max_len=24).strip()
+        safe_addr = sanitize_untrusted_text(address, max_len=160).strip()
+
+        existing_parties = await self.repo.list_parties(shop_id)
+        for existing in existing_parties:
+            if existing.name.strip().lower() == safe_name.lower():
+                if clean_phone and not existing.phone:
+                    existing.phone = clean_phone
+                    await self.repo.upsert_party(existing)
+                return CreatePartyResult(
+                    party_id=existing.party_id,
+                    name=existing.name,
+                    phone=existing.phone,
+                    address=existing.address,
+                    credit_limit_paise=existing.credit_limit_paise,
+                    language=existing.language,
+                    already_existed=True,
+                )
+
+        effective_limit = max(0, credit_limit_paise)
+        if actor.role != Role.OWNER:
+            effective_limit = min(effective_limit, 500_000)
+
+        party = Party(
+            party_id=new_id("party"),
+            shop_id=shop_id,
+            name=safe_name,
+            phone=clean_phone,
+            address=safe_addr,
+            credit_limit_paise=effective_limit,
+            language=language or "en",
+        )
+        await self.repo.upsert_party(party)
+        await self.repo.append_audit_log(
+            AuditLogEntry(
+                shop_id=shop_id,
+                session_id=session_id,
+                actor_user_id=actor.user_id,
+                action="create_party",
+                resource_id=party.party_id,
+                details={"name": party.name, "has_phone": str(bool(party.phone))},
+            )
+        )
+        await self._record_event(
+            shop_id=shop_id,
+            session_id=session_id,
+            step_type="create_party",
+            title="Added new customer",
+            detail=f"{party.name}" + (f" ({redact_phone(party.phone)})" if party.phone else " (no phone)"),
+        )
+        return CreatePartyResult(
+            party_id=party.party_id,
+            name=party.name,
+            phone=party.phone,
+            address=party.address,
+            credit_limit_paise=party.credit_limit_paise,
+            language=party.language,
+            already_existed=False,
+        )
 
     async def resolve_items(
         self,
@@ -273,9 +412,7 @@ class LedgerToolRuntime:
         session_id: str = "default",
     ) -> StockCheckResult:
         await self._require_shop_actor(shop_id, actor_user_id)
-        item = await self.repo.get_item(shop_id, sku)
-        if item is None:
-            raise KeyError(f"Unknown SKU {sku} in shop {shop_id}")
+        item = await self._resolve_sku(sku=sku, shop_id=shop_id)
         res = check_stock_availability(item, qty)
         await self._record_event(
             shop_id=shop_id,
@@ -313,6 +450,43 @@ class LedgerToolRuntime:
             last_payment_paise=party.last_payment_paise,
         )
 
+    async def list_recent_entries(
+        self,
+        *,
+        shop_id: str,
+        actor_user_id: str,
+        party_id: str | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        await self._require_shop_actor(shop_id, actor_user_id)
+        entries = await self.repo.list_ledger_entries(shop_id, party_id=party_id, limit=limit)
+        out: list[dict[str, Any]] = []
+        for e in entries:
+            if e.txn_type == TransactionType.REVERSAL or e.reversed_by_entry_id is not None:
+                continue
+            out.append(
+                {
+                    "entry_id": e.entry_id,
+                    "party_id": e.party_id,
+                    "party_name": e.party_name,
+                    "txn_type": e.txn_type.value,
+                    "total_paise": e.total_paise,
+                    "total_display": paise_to_rupees_str(e.total_paise),
+                    "lines": [
+                        {
+                            "sku": ln.sku,
+                            "item_name": ln.item_name,
+                            "qty": float(ln.qty),
+                            "unit": ln.unit,
+                            "unit_price_paise": ln.unit_price_paise,
+                        }
+                        for ln in e.lines
+                    ],
+                    "created_at": e.created_at.isoformat(),
+                }
+            )
+        return out
+
     async def propose_transaction(
         self,
         *,
@@ -325,8 +499,9 @@ class LedgerToolRuntime:
         language: str = "en",
         payment_amount_paise: int | None = None,
         allow_duplicate_override: bool = False,
+        replaces_entry_id: str | None = None,
     ) -> ProposeTransactionResult:
-        await self._require_shop_actor(shop_id, actor_user_id)
+        actor = await self._require_shop_actor(shop_id, actor_user_id)
         shop = await self.repo.get_shop(shop_id)
         assert shop is not None
         party = await self.repo.get_party(shop_id, party_id)
@@ -335,13 +510,59 @@ class LedgerToolRuntime:
 
         all_items = await self.repo.list_items(shop_id)
         items_by_sku = {i.sku: i for i in all_items}
+        normalized_lines: list[ProposalLineInput] = []
+        for li in lines:
+            resolved_item = await self._resolve_sku(
+                sku=li.sku,
+                shop_id=shop_id,
+                items_by_sku=items_by_sku,
+                unit_hint=li.unit,
+            )
+            normalized_lines.append(
+                li.model_copy(update={"sku": resolved_item.sku})
+                if resolved_item.sku != li.sku
+                else li
+            )
         recent_entries = await self.repo.list_ledger_entries(shop_id, party_id=party_id, limit=25)
+
+        if replaces_entry_id:
+            orig = await self.repo.get_ledger_entry(shop_id, replaces_entry_id)
+            if orig is None:
+                raise KeyError(f"Unknown entry to replace: {replaces_entry_id}")
+            if orig.txn_type == TransactionType.REVERSAL:
+                raise ValueError("Cannot update a cancellation entry")
+            if orig.reversed_by_entry_id is not None:
+                raise ValueError("This entry has already been cancelled or replaced")
+            if orig.party_id != party_id:
+                raise ValueError("Replacement entry must belong to the same customer")
+            if actor.role != Role.OWNER:
+                deadline = orig.created_at + timedelta(seconds=self.settings.undo_window_seconds)
+                if utc_now() > deadline:
+                    raise PermissionError(
+                        f"Undo window of {self.settings.undo_window_seconds}s expired; owner role required to update saved entries."
+                    )
+            party = party.model_copy(
+                update={"outstanding_paise": party.outstanding_paise - orig.balance_delta_paise}
+            )
+            if orig.txn_type in {TransactionType.CREDIT_SALE, TransactionType.CASH_SALE}:
+                qty_restore: dict[str, Decimal] = {}
+                for orig_line in orig.lines:
+                    qty_restore[orig_line.sku] = qty_restore.get(orig_line.sku, Decimal("0")) + orig_line.qty
+                items_by_sku = {
+                    sku: (
+                        it.model_copy(update={"stock_qty": it.stock_qty + qty_restore[sku]})
+                        if sku in qty_restore
+                        else it
+                    )
+                    for sku, it in items_by_sku.items()
+                }
+            recent_entries = [e for e in recent_entries if e.entry_id != replaces_entry_id]
 
         proposal: Proposal = evaluate_proposal(
             shop=shop,
             party=party,
             txn_type=txn_type,
-            line_inputs=lines,
+            line_inputs=normalized_lines,
             items_by_sku=items_by_sku,
             recent_entries=recent_entries,
             session_id=session_id,
@@ -351,20 +572,23 @@ class LedgerToolRuntime:
             duplicate_window_seconds=self.settings.duplicate_window_seconds,
             sanity_max_qty=self.settings.sanity_max_qty,
             sanity_max_amount_paise=self.settings.sanity_max_amount_paise,
-            allow_duplicate_override=allow_duplicate_override,
+            allow_duplicate_override=allow_duplicate_override or bool(replaces_entry_id),
         )
+        if replaces_entry_id:
+            proposal.replaces_entry_id = replaces_entry_id
         await self.repo.save_proposal(proposal)
 
         await self._record_event(
             shop_id=shop_id,
             session_id=session_id,
             step_type="propose_transaction",
-            title="Prepared transaction proposal",
+            title="Prepared updated entry proposal" if replaces_entry_id else "Prepared transaction proposal",
             detail=f"{proposal.readback_text} [{proposal.policy_status.value}]",
             metadata={
                 "proposal_id": proposal.proposal_id,
                 "policy_status": proposal.policy_status.value,
                 "total_paise": proposal.total_paise,
+                "replaces_entry_id": replaces_entry_id,
             },
         )
         return ProposeTransactionResult(
@@ -389,6 +613,7 @@ class LedgerToolRuntime:
             payload_hash=proposal.payload_hash,
             can_commit_with_user_yes=proposal.policy_status == PolicyStatus.ALLOWED,
             requires_owner_approval=proposal.policy_status == PolicyStatus.NEEDS_OWNER_APPROVAL,
+            replaces_entry_id=replaces_entry_id,
         )
 
     async def request_owner_approval(
@@ -544,9 +769,37 @@ class LedgerToolRuntime:
             consumed_nonces=consumed,
         )
 
-        # G4: Strict owner approval check on credit breaches (never bypassed)
+        # G4: Strict owner approval check on credit breaches (never bypassed, including live balance race check)
+        live_party = await self.repo.get_party(shop_id, proposal.party_id)
+        if live_party is None:
+            raise KeyError(f"Unknown party_id {proposal.party_id}")
+        live_outstanding = live_party.outstanding_paise
+        if proposal.replaces_entry_id:
+            orig_entry = await self.repo.get_ledger_entry(shop_id, proposal.replaces_entry_id)
+            if orig_entry is None:
+                raise KeyError(f"Entry to replace not found: {proposal.replaces_entry_id}")
+            if orig_entry.reversed_by_entry_id is not None:
+                raise ValueError("Original entry was already cancelled or replaced.")
+            live_outstanding -= orig_entry.balance_delta_paise
+
+        live_breach = (
+            proposal.txn_type == TransactionType.CREDIT_SALE
+            and (live_outstanding + proposal.total_paise) > live_party.credit_limit_paise
+        )
         approval_id: str | None = None
-        if proposal.policy_status == PolicyStatus.NEEDS_OWNER_APPROVAL:
+        if proposal.policy_status == PolicyStatus.NEEDS_OWNER_APPROVAL or live_breach:
+            if proposal.policy_status != PolicyStatus.NEEDS_OWNER_APPROVAL and live_breach:
+                proposal.policy_status = PolicyStatus.NEEDS_OWNER_APPROVAL
+                proposal.over_limit_paise = (
+                    live_outstanding + proposal.total_paise - live_party.credit_limit_paise
+                )
+                proposal.projected_outstanding_paise = live_outstanding + proposal.total_paise
+                proposal.policy_reason = (
+                    f"Credit limit exceeded against current balance. Projected balance "
+                    f"{paise_to_rupees_str(proposal.projected_outstanding_paise)} exceeds limit "
+                    f"{paise_to_rupees_str(live_party.credit_limit_paise)}."
+                )
+                await self.repo.save_proposal(proposal)
             approval = await self.repo.get_approval_by_proposal(shop_id, proposal_id)
             decider = (
                 await self.repo.get_user(approval.decided_by_user_id)
@@ -556,6 +809,15 @@ class LedgerToolRuntime:
             verify_approval_for_commit(proposal=proposal, approval=approval, decider=decider)
             assert approval is not None
             approval_id = approval.approval_id
+
+        if proposal.replaces_entry_id:
+            await self.reverse_transaction(
+                txn_id=proposal.replaces_entry_id,
+                reason="Replaced by updated entry",
+                shop_id=shop_id,
+                actor_user_id=actor_user_id,
+                session_id=session_id,
+            )
 
         party = await self.repo.get_party(shop_id, proposal.party_id)
         assert party is not None
@@ -724,9 +986,7 @@ class LedgerToolRuntime:
         session_id: str = "default",
     ) -> DraftPurchaseOrderResult:
         await self._require_shop_actor(shop_id, actor_user_id)
-        item = await self.repo.get_item(shop_id, sku)
-        if item is None:
-            raise KeyError(f"Unknown SKU {sku}")
+        item = await self._resolve_sku(sku=sku, shop_id=shop_id)
         supplier = (
             await self.repo.get_supplier(shop_id, item.supplier_id)
             if item.supplier_id
@@ -828,6 +1088,9 @@ class LedgerToolRuntime:
         actor_user_id: str,
         session_id: str = "default",
         caption_override: str | None = None,
+        force_resend: bool = False,
+        phone_override: str | None = None,
+        language_override: str | None = None,
     ) -> SendInvoiceResult:
         await self._require_shop_actor(shop_id, actor_user_id)
         shop = await self.repo.get_shop(shop_id)
@@ -838,8 +1101,82 @@ class LedgerToolRuntime:
         party = await self.repo.get_party(shop_id, entry.party_id)
         assert party is not None
 
+        if phone_override and phone_override.strip():
+            clean_phone = sanitize_untrusted_text(phone_override, max_len=24).strip()
+            if clean_phone and clean_phone != party.phone:
+                party.phone = clean_phone
+                await self.repo.upsert_party(party)
+
+        lang = language_override or party.language or shop.default_language
         existing = await self.repo.get_invoice_by_entry(shop_id, txn_id)
         if existing is not None:
+            pdf_path = Path(existing.pdf_path)
+            if not pdf_path.is_file():
+                pdf_path = self.invoice_dir / shop_id / f"{existing.invoice_number}.pdf"
+                generate_gst_invoice_pdf(
+                    output_path=pdf_path,
+                    invoice_number=existing.invoice_number,
+                    shop=shop,
+                    party=party,
+                    entry=entry,
+                    language=lang,
+                )
+                existing.pdf_path = str(pdf_path)
+
+            already_sent = existing.whatsapp_status in {"sent", "delivered", "read"}
+            if channel != "whatsapp" or (already_sent and not force_resend):
+                return SendInvoiceResult(
+                    invoice_id=existing.invoice_id,
+                    invoice_number=existing.invoice_number,
+                    entry_id=existing.entry_id,
+                    channel=channel,
+                    whatsapp_status=existing.whatsapp_status,
+                    pdf_path=existing.pdf_path,
+                )
+
+            if not party.phone:
+                existing.whatsapp_status = "generated"
+                await self.repo.save_invoice(existing)
+                return SendInvoiceResult(
+                    invoice_id=existing.invoice_id,
+                    invoice_number=existing.invoice_number,
+                    entry_id=existing.entry_id,
+                    channel=channel,
+                    whatsapp_status=existing.whatsapp_status,
+                    pdf_path=existing.pdf_path,
+                )
+
+            if caption_override:
+                caption = caption_override
+            else:
+                composed = await compose_invoice_caption(
+                    shop_name=shop.name,
+                    customer_name=party.name,
+                    invoice_number=existing.invoice_number,
+                    total_paise=entry.total_paise,
+                    new_balance_paise=party.outstanding_paise,
+                    language=lang,
+                    settings=self.settings,
+                )
+                caption = composed.caption
+
+            receipt = await self.messaging.send_invoice_document(
+                customer_phone=party.phone,
+                invoice_number=existing.invoice_number,
+                caption=caption,
+                pdf_path=pdf_path,
+            )
+            existing.whatsapp_message_id = receipt.message_id
+            existing.whatsapp_status = receipt.status
+            await self.repo.save_invoice(existing)
+            await self._record_event(
+                shop_id=shop_id,
+                session_id=session_id,
+                step_type="send_invoice",
+                title="Sent GST invoice on WhatsApp",
+                detail=f"Invoice #{existing.invoice_number} ({receipt.status}) sent via whatsapp",
+                metadata={"invoice_id": existing.invoice_id, "invoice_number": existing.invoice_number},
+            )
             return SendInvoiceResult(
                 invoice_id=existing.invoice_id,
                 invoice_number=existing.invoice_number,
@@ -857,13 +1194,23 @@ class LedgerToolRuntime:
             shop=shop,
             party=party,
             entry=entry,
-            language=party.language or shop.default_language,
+            language=lang,
         )
 
-        caption = caption_override or (
-            f"{shop.name}: Invoice #{invoice_number} for {paise_to_rupees_str(entry.total_paise)}. "
-            f"Current credit due: {paise_to_rupees_str(max(0, party.outstanding_paise))}."
-        )
+        if caption_override:
+            caption = caption_override
+        else:
+            composed = await compose_invoice_caption(
+                shop_name=shop.name,
+                customer_name=party.name,
+                invoice_number=invoice_number,
+                total_paise=entry.total_paise,
+                new_balance_paise=party.outstanding_paise,
+                language=lang,
+                settings=self.settings,
+            )
+            caption = composed.caption
+
         wa_msg_id = ""
         wa_status = "generated"
         if channel == "whatsapp" and party.phone:
@@ -885,7 +1232,7 @@ class LedgerToolRuntime:
             pdf_path=str(pdf_path),
             whatsapp_message_id=wa_msg_id,
             whatsapp_status=wa_status,
-            language=party.language or "en",
+            language=lang or "en",
         )
         await self.repo.save_invoice(inv)
         await self._record_event(

@@ -4,11 +4,43 @@ import { motion } from "framer-motion";
 import { apiFetch, formatRupees } from "../state/api";
 import { useApp } from "../state/AppContext";
 
-const SAMPLE_PHRASES = [
-  "Add 10 kg rice and 2L oil on credit for Ramesh",
-  "Ramesh paid ₹1,000 by UPI",
-  "Undo last entry",
-];
+const SAMPLE_PHRASES_BY_LANG: Record<string, string[]> = {
+  en: [
+    "Add 10 kg rice and 2L oil on credit for Ramesh",
+    "Ramesh paid ₹1,000 by UPI",
+    "Undo last entry",
+  ],
+  hi: [
+    "मुरुगन को 5 लीटर तेल उधार लिख दो",
+    "रमेश नायडू ने 1000 रुपये जमा किए",
+    "आखिरी एंट्री वापस लो",
+  ],
+  ta: [
+    "முருகனுக்கு 5 லிட்டர் எண்ணெய் கடன் எழுது",
+    "ரமேஷ் நாயுடு 1000 ரூபாய் வரவு",
+    "கடைசி பதிவை ரத்து செய்",
+  ],
+  te: [
+    "మురుగన్ కు 5 లీటర్ నూనె అప్పు రాయి",
+    "రమేష్ నాయుడు 1000 రూపాయలు జమ",
+    "చివరి ఎంట్రీ రద్దు చేయి",
+  ],
+  kn: [
+    "ಮುರುಗನ್ ಗೆ 5 ಲೀಟರ್ ಎಣ್ಣೆ ಉದ್ರಿ ಬರೆ",
+    "ರಮೇಶ್ ನಾಯ್ಡು 1000 ರೂಪಾಯಿ ಜಮಾ",
+    "ಕೊನೆಯ ನಮೂದು ರದ್ದು ಮಾಡು",
+  ],
+  mr: [
+    "मुरुगन साठी 5 लिटर तेल उधार लिहा",
+    "रमेश नायडू ने 1000 रुपये जमा दिले",
+    "शेवटची नोंद रद्द करा",
+  ],
+  bn: [
+    "মুরুগান কে 5 লিটার তেল বাকি লিখে দাও",
+    "রমেশ নাইডু 1000 টাকা জমা দিয়েছে",
+    "শেষ এন্ট্রি বাতিল করো",
+  ],
+};
 
 type SheetPhase = "listening" | "thinking" | "confirm" | "saved";
 
@@ -23,6 +55,7 @@ export const VoiceAssistantSheet: React.FC<{
 }> = ({ open, onClose }) => {
   const {
     token,
+    language,
     liveTranscript,
     agentTranscript,
     wsError,
@@ -36,6 +69,7 @@ export const VoiceAssistantSheet: React.FC<{
     stopVoiceSession,
     sendVoiceText,
     confirmActiveProposal,
+    cancelActiveProposal,
     selectDisambiguatedParty,
     clearVoiceResult,
     refreshDashboard,
@@ -47,12 +81,12 @@ export const VoiceAssistantSheet: React.FC<{
   const [thinkingLocal, setThinkingLocal] = useState(false);
   const [undone, setUndone] = useState(false);
 
-  // Determine active state cleanly from real AppContext session state
+  // Determine active state cleanly so live updates/proposals override stale saved banner
   let phase: SheetPhase = "listening";
-  if (lastCommitted) {
-    phase = "saved";
-  } else if (activeProposal) {
+  if (activeProposal) {
     phase = "confirm";
+  } else if (lastCommitted) {
+    phase = "saved";
   } else if (thinkingLocal || disambiguationCandidates.length > 0) {
     phase = "thinking";
   }
@@ -128,6 +162,10 @@ export const VoiceAssistantSheet: React.FC<{
       : activeProposal?.txn_type === "cash_sale"
         ? "Cash sale"
         : "Credit given";
+
+  const samplePhrases =
+    SAMPLE_PHRASES_BY_LANG[language === "hinglish" ? "hi" : language === "tanglish" ? "ta" : language] ||
+    SAMPLE_PHRASES_BY_LANG.en;
 
   return (
     <div
@@ -222,7 +260,7 @@ export const VoiceAssistantSheet: React.FC<{
                 onChange={(e) => setTextInput(e.target.value)}
                 placeholder={
                   editingMode
-                    ? "Example: make it 3 litres of oil"
+                    ? "e.g. make it 10 litre, rate 140, or cancel"
                     : "Or type what you want to record..."
                 }
                 className="flex-1 min-h-[48px] px-4 rounded-xl bg-surface-container-lowest border border-surface-dim text-body-md text-on-surface focus:outline-none focus:border-primary"
@@ -241,7 +279,7 @@ export const VoiceAssistantSheet: React.FC<{
                 Try tapping a phrase:
               </p>
               <div className="flex flex-wrap gap-2">
-                {SAMPLE_PHRASES.map((phrase) => (
+                {samplePhrases.map((phrase) => (
                   <button
                     key={phrase}
                     type="button"
@@ -304,12 +342,19 @@ export const VoiceAssistantSheet: React.FC<{
             <div className="bg-surface-container-lowest border border-surface-dim rounded-2xl overflow-hidden shadow-md">
               <div className="bg-primary px-4 py-3 flex items-center justify-between text-on-primary">
                 <span className="text-caption font-bold uppercase tracking-wider">
-                  Check Before Saving
+                  {activeProposal.replaces_entry_id ? "Update Saved Entry" : "Check Before Saving"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-marigold text-on-surface text-[11px] font-bold">
                   {txnLabel}
                 </span>
               </div>
+
+              {activeProposal.replaces_entry_id && (
+                <div className="px-4 py-2 bg-marigold-soft border-b border-marigold text-marigold-deep text-caption font-bold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
+                  <span>Cancels earlier entry and saves this updated version</span>
+                </div>
+              )}
 
               <div className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -374,8 +419,8 @@ export const VoiceAssistantSheet: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    clearVoiceResult();
-                    handleClose();
+                    setEditingMode(false);
+                    cancelActiveProposal();
                   }}
                   className="min-h-[48px] rounded-full bg-surface-container-low border border-surface-dim text-on-surface text-label-md font-bold"
                 >
