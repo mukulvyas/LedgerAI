@@ -58,7 +58,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
     <div className="bg-[#F4ECDC] min-h-screen flex justify-center">
       <div className="bg-[#FDF8EE] text-[#1E1B18] min-h-screen flex flex-col w-full max-w-md border-x border-[#E6DDD0] shadow-xl relative">
         <header className="sticky top-0 w-full z-40 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E6DDD0] shadow-sm">
-          <div className="h-16 px-4 flex items-center justify-between gap-2">
+          <div className="h-16 px-2.5 sm:px-4 flex items-center justify-between gap-1.5">
             <button
               type="button"
               onClick={() => setDemoModeOpen(!demoModeOpen)}
@@ -73,7 +73,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
               <button
                 type="button"
                 onClick={() => void switchRole("staff")}
-                className={`px-3 py-1.5 rounded-full text-caption font-bold transition-colors ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-caption font-bold transition-colors ${
                   !isOwner
                     ? "bg-[#253185] text-[#FFFFFF] shadow-sm"
                     : "text-[#645C52] hover:text-[#1E1B18]"
@@ -84,7 +84,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
               <button
                 type="button"
                 onClick={() => void switchRole("owner")}
-                className={`px-3 py-1.5 rounded-full text-caption font-bold transition-colors ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-full text-caption font-bold transition-colors ${
                   isOwner
                     ? "bg-[#253185] text-[#FFFFFF] shadow-sm"
                     : "text-[#645C52] hover:text-[#1E1B18]"
@@ -99,7 +99,7 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
                 <button
                   type="button"
                   onClick={() => navigate("/owner/approvals")}
-                  className="relative w-11 h-11 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[#B45309] flex items-center justify-center shadow-sm"
+                  className="relative w-10 h-11 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[#B45309] flex items-center justify-center shadow-sm shrink-0"
                   aria-label="Owner approval notifications"
                   title="Approvals & Notifications"
                 >
@@ -111,20 +111,10 @@ export const AppShell: React.FC<{ subtitle?: string; children: React.ReactNode }
                   )}
                 </button>
               )}
-              {lastLatencyMs !== null && (
-                <button
-                  type="button"
-                  onClick={() => setDevModeOpen(!devModeOpen)}
-                  className="px-2.5 py-1.5 rounded-full bg-[#E9ECF9] text-[#253185] border border-[#C2CBEE] text-[11px] font-bold"
-                  title="Voice response latency"
-                >
-                  {(lastLatencyMs / 1000).toFixed(2)}s
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}
-                className="w-10 h-10 rounded-full bg-[#253185] text-white font-bold text-sm flex items-center justify-center shadow-sm border-2 border-[#E9ECF9]"
+                className="w-10 h-10 rounded-full bg-[#253185] text-white font-bold text-sm flex items-center justify-center shadow-sm border-2 border-[#E9ECF9] shrink-0"
                 title="Account Profile & Options"
                 aria-label="Account menu"
                 aria-expanded={profileMenuOpen}

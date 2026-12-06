@@ -20,7 +20,7 @@ export const BrandHeroMark: React.FC = () => (
 export const BrandWordmark: React.FC = () => (
   <svg
     aria-label={APP_NAME}
-    className="h-8 w-auto"
+    className="h-7 sm:h-8 w-auto"
     viewBox="0 0 132 32"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"

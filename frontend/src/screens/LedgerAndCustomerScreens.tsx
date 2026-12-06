@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { AppShell } from "../components/AppShell";
+import { CountUpRupees } from "../components/CountUpAmount";
 import { EntryFeedList } from "../components/EntryCards";
 import { APP_NAME, TAGLINE } from "../config/brand";
 import {
@@ -25,7 +27,15 @@ import { useApp } from "../state/AppContext";
  * - Sticky pill Add New Customer CTA
  */
 export const LedgerScreen: React.FC = () => {
-  const { dict, token, parties, approvals, refreshDashboard, startVoiceSession } = useApp();
+  const {
+    dict,
+    token,
+    parties,
+    approvals,
+    refreshDashboard,
+    setVoiceSheetOpen,
+    startVoiceSession,
+  } = useApp();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<"all" | "due" | "settled">("all");
   const [sortHigh, setSortHigh] = useState(true);
@@ -110,11 +120,11 @@ export const LedgerScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              setVoiceSheetOpen(true);
               void startVoiceSession();
-              navigate("/listen");
             }}
             aria-label="Voice search customer"
-            className="absolute right-2 w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary"
+            className="absolute right-1.5 w-11 h-11 rounded-full bg-primary-fixed flex items-center justify-center text-primary active:scale-95 transition-transform"
           >
             <span className="material-symbols-outlined text-[20px]">mic</span>
           </button>
@@ -154,27 +164,28 @@ export const LedgerScreen: React.FC = () => {
           })}
         </div>
 
-        {/* Summary Highlight Card (Clean Parchment/Ivory Elevated Card matching Stitch!) */}
-        <div className="bg-surface-container-lowest border border-surface-dim rounded-[20px] p-4 shadow-sm flex flex-col">
+        {/* Summary Highlight Card */}
+        <div className="bg-surface-container-lowest border border-surface-dim rounded-[24px] p-5 shadow-[0_4px_18px_rgba(37,49,133,0.06)] flex flex-col">
           <div className="flex items-center justify-between">
-            <span className="text-bilingual-sub text-on-surface-variant uppercase tracking-wider font-semibold">
+            <span className="text-caption font-bold text-on-surface-variant uppercase tracking-wider">
               {dict.ledger.totalCreditDue}
             </span>
-            <span className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center text-primary">
-              <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+            <span className="w-9 h-9 rounded-full bg-primary-fixed flex items-center justify-center text-primary">
+              <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
             </span>
           </div>
-          <div className="mt-2">
-            <span className="text-display-currency-mobile text-primary font-bold tracking-tight">
-              {formatRupees(totalDue)}
-            </span>
+          <div className="mt-1.5">
+            <CountUpRupees
+              paise={totalDue}
+              className="text-display-currency text-primary font-bold tracking-tight"
+            />
           </div>
-          <div className="mt-3 flex items-center gap-2 text-on-surface-variant bg-surface-container-low px-3 py-2 rounded-xl">
-            <span className="material-symbols-outlined text-secondary text-[18px]">
+          <div className="mt-3 flex items-center gap-2 text-on-surface-variant bg-surface-container-low px-3 py-2.5 rounded-xl">
+            <span className="material-symbols-outlined text-marigold-deep text-[18px]">
               notifications_active
             </span>
             <p className="text-caption text-on-surface font-medium leading-tight">
-              Due from {dueCount} customers • Reminders ready
+              Due from {dueCount} {dueCount === 1 ? "customer" : "customers"} · Reminders ready
             </p>
           </div>
         </div>
@@ -182,13 +193,13 @@ export const LedgerScreen: React.FC = () => {
         {/* Customer Ledger List */}
         <div className="flex flex-col space-y-3">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider">
-              Active Accounts
+            <span className="text-caption font-bold text-on-surface-variant uppercase tracking-wider">
+              Active accounts ({filtered.length})
             </span>
             <button
               type="button"
               onClick={() => setSortHigh((s) => !s)}
-              className="text-caption text-primary font-semibold"
+              className="min-h-[48px] px-2 text-caption text-primary font-bold"
             >
               Sort: {sortHigh ? "Highest due" : "Name A–Z"}
             </button>
@@ -198,6 +209,34 @@ export const LedgerScreen: React.FC = () => {
             const hasPending = pendingByParty.has(p.party_id);
             const overLimit = p.outstanding_paise > p.credit_limit_paise;
             const isSettled = p.outstanding_paise <= 0;
+            const limitPaise = Math.max(1, p.credit_limit_paise);
+            const duePaise = Math.max(0, p.outstanding_paise);
+            const pct = isSettled ? 0 : Math.min(100, Math.round((duePaise / limitPaise) * 100));
+            const isRedBar = overLimit || pct >= 85;
+            const isAmberBar = !isSettled && !isRedBar && pct >= 55;
+
+            const barTrackClass = isSettled
+              ? "bg-money-soft"
+              : isRedBar
+                ? "bg-coral-soft"
+                : isAmberBar
+                  ? "bg-marigold-soft"
+                  : "bg-money-soft";
+            const barFillClass = isSettled
+              ? "bg-money"
+              : isRedBar
+                ? "bg-coral"
+                : isAmberBar
+                  ? "bg-marigold"
+                  : "bg-money";
+            const barTextClass = isSettled
+              ? "text-money"
+              : isRedBar
+                ? "text-coral-deep"
+                : isAmberBar
+                  ? "text-marigold-deep"
+                  : "text-money";
+
             const initials = p.name
               .split(" ")
               .map((w) => w[0])
@@ -209,17 +248,19 @@ export const LedgerScreen: React.FC = () => {
               <div
                 key={p.party_id}
                 onClick={() => navigate(`/ledger/${p.party_id}`)}
-                className="bg-surface-container-lowest border border-surface-dim rounded-[18px] p-4 shadow-sm flex flex-col gap-3 cursor-pointer transition-transform active:scale-[0.99]"
+                className="bg-surface-container-lowest border border-surface-dim rounded-[20px] p-4 shadow-[0_4px_18px_rgba(37,49,133,0.06)] flex flex-col gap-3 cursor-pointer transition-transform active:scale-[0.99]"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-12 h-12 rounded-full flex items-center justify-center text-headline-md font-bold shrink-0 ${
-                        hasPending || overLimit
-                          ? "bg-secondary-fixed text-secondary"
+                      className={`w-12 h-12 rounded-full flex items-center justify-center text-body-md font-bold shrink-0 ${
+                        hasPending || isRedBar
+                          ? "bg-coral-soft text-coral-deep"
                           : isSettled
-                            ? "bg-surface-container-low text-on-surface-variant"
-                            : "bg-primary-fixed text-primary"
+                            ? "bg-money-soft text-money"
+                            : isAmberBar
+                              ? "bg-marigold-soft text-marigold-deep"
+                              : "bg-primary-fixed text-primary"
                       }`}
                     >
                       {initials}
@@ -229,25 +270,27 @@ export const LedgerScreen: React.FC = () => {
                         {p.name}
                       </h3>
                       <span className="text-caption text-on-surface-variant truncate">
-                        {p.address || "Market Road"} • Limit {formatRupees(p.credit_limit_paise)}
+                        {p.address || "Market Road"}
                       </span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end shrink-0">
                     <span
-                      className={`text-display-currency-mobile font-bold ${
-                        isSettled ? "text-on-surface-variant" : "text-on-surface"
+                      className={`text-headline-md font-bold ${
+                        isSettled ? "text-money" : isRedBar ? "text-coral-deep" : "text-on-surface"
                       }`}
                     >
                       {formatRupees(p.outstanding_paise)}
                     </span>
                     <span
-                      className={`mt-1 px-2.5 py-0.5 rounded-full text-caption font-semibold flex items-center gap-1 ${
-                        hasPending || overLimit
-                          ? "bg-secondary-fixed text-on-secondary-fixed"
+                      className={`mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 ${
+                        hasPending || isRedBar
+                          ? "bg-coral-soft text-coral-deep"
                           : isSettled
-                            ? "bg-primary-fixed text-primary"
-                            : "bg-secondary-fixed text-on-secondary-fixed"
+                            ? "bg-money-soft text-money"
+                            : isAmberBar
+                              ? "bg-marigold-soft text-marigold-deep"
+                              : "bg-primary-fixed text-primary"
                       }`}
                     >
                       {isSettled && (
@@ -255,7 +298,7 @@ export const LedgerScreen: React.FC = () => {
                       )}
                       <span>
                         {hasPending
-                          ? "Approval Pending"
+                          ? "Needs approval"
                           : overLimit
                             ? "Over limit"
                             : isSettled
@@ -266,7 +309,29 @@ export const LedgerScreen: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
+                {/* Credit-Limit Progress Bar (Green / Amber / Red) */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className={barTextClass}>
+                      {isSettled
+                        ? "No pending dues"
+                        : overLimit
+                          ? `Over ${formatRupees(limitPaise)} limit`
+                          : `${pct}% of credit limit used`}
+                    </span>
+                    <span className="text-on-surface-variant">
+                      Limit {formatRupees(limitPaise)}
+                    </span>
+                  </div>
+                  <div className={`w-full h-2.5 rounded-full overflow-hidden ${barTrackClass}`}>
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${barFillClass}`}
+                      style={{ width: `${isSettled ? 0 : Math.max(6, pct)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-caption text-on-surface-variant flex items-center gap-1">
                     <span className="material-symbols-outlined text-[15px]">
                       {isSettled ? "done_all" : hasPending ? "schedule" : "history"}
@@ -276,37 +341,45 @@ export const LedgerScreen: React.FC = () => {
                         ? "All settled"
                         : hasPending
                           ? "Owner check pending"
-                          : "Active account"}
+                          : "Tap for history"}
                     </span>
                   </span>
 
-                  {isSettled ? (
-                    <span className="text-caption text-primary font-semibold">View Ledger →</span>
-                  ) : hasPending ? (
-                    <button
-                      type="button"
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        navigate("/owner/approvals");
-                      }}
-                      className="h-9 px-3.5 rounded-full bg-surface-container-low border border-surface-dim text-primary text-caption font-semibold flex items-center gap-1.5"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">verified</span>
-                      <span>Review</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        navigate(`/ledger/${p.party_id}/share`);
-                      }}
-                      className="h-9 px-3.5 rounded-full bg-surface-container-low border border-surface-dim text-primary text-caption font-semibold flex items-center gap-1.5"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">chat</span>
-                      <span>Send Reminder</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {hasPending && (
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          navigate("/owner/approvals");
+                        }}
+                        className="min-h-[48px] px-4 rounded-full bg-coral-soft border border-coral-border text-coral-deep text-caption font-bold flex items-center gap-1.5"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">verified</span>
+                        <span>Review</span>
+                      </motion.button>
+                    )}
+
+                    {isSettled ? (
+                      <span className="min-h-[48px] px-2 flex items-center text-caption text-primary font-bold">
+                        View ledger →
+                      </span>
+                    ) : (
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
+                        type="button"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          navigate(`/ledger/${p.party_id}/share`);
+                        }}
+                        className="min-h-[48px] px-4 rounded-full bg-primary-fixed border border-primary-fixed-dim text-primary text-caption font-bold flex items-center gap-1.5"
+                      >
+                        <span className="material-symbols-outlined text-[17px]">chat</span>
+                        <span>Remind</span>
+                      </motion.button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
