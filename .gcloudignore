@@ -1,0 +1,33 @@
+.git/
+.github/
+.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local config (NEVER upload to Cloud Build)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.json.key
+service-account*.json
+
+# Local data & frontend build caches
+*.db
+ledgerai_invoices/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/test-results/
+playwright-report/
+test-results/
+
+# Evals & design raw artifacts
+evals/
+design/
+docs/
+.DS_Store
